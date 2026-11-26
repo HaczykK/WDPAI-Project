@@ -6,6 +6,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use App\Controller\DefaultController;
 use App\Controller\GameController;
+use App\Controller\ProfileController;
 use App\Controller\SecurityController;
 use App\Routing;
 
@@ -17,6 +18,7 @@ $routing->post('/login', SecurityController::class, 'login');
 $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/home', DefaultController::class, 'index');
+$routing->get('/profile', ProfileController::class, 'show');
 $routing->get('/game/{id}', GameController::class, 'show');
 
 $routeFound = $routing->dispatch(
