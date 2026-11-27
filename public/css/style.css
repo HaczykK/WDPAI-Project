@@ -2095,3 +2095,351 @@ body.auth-body {
     line-height: 1.3;
     font-style: italic;
 }
+
+/* ==========================================================================
+   Widok Profilu i Ściany Sław (/profile) - Wariant Tablet / Desktop
+   ========================================================================== */
+@media (min-width: 768px) {
+    .profile-top-header .header-brand {
+        display: none;
+    }
+
+    .profile-top-header .header-top {
+        justify-content: flex-end;
+    }
+
+    .header-user-pill {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        padding: 4px 10px 4px 12px;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-sm);
+        box-shadow: 0 2px 8px var(--color-shadow);
+    }
+
+    .header-user-meta {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        line-height: 1.15;
+    }
+
+    .header-user-name {
+        font-size: 0.78rem;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        color: var(--color-text);
+    }
+
+    .header-user-level {
+        font-size: 0.62rem;
+        font-weight: 800;
+        color: var(--color-text-muted);
+        letter-spacing: 0.6px;
+    }
+
+    .header-user-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background-color: rgba(255, 42, 95, 0.14);
+        border: 1px solid var(--color-primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+    }
+
+    .profile-layout {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) var(--space-5);
+    }
+}
+
+@media (min-width: 1024px) {
+    .profile-layout {
+        display: grid;
+        grid-template-columns: 310px 1fr;
+        align-items: start;
+        gap: var(--space-4);
+    }
+
+    /* Odsłonięcie pełnego lewego panelu gracza */
+    .profile-note-box {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        background-color: var(--color-surface-card);
+        border: 1px solid var(--color-border);
+        border-left: 3px solid var(--color-accent);
+        border-radius: var(--border-radius-sm);
+        padding: var(--space-2) var(--space-3);
+    }
+
+    .profile-note-label {
+        font-size: 0.65rem;
+        font-weight: 900;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+    }
+
+    .profile-note-text {
+        margin: 0;
+        font-size: 0.76rem;
+        line-height: 1.45;
+        color: var(--color-text);
+        font-style: italic;
+    }
+
+    .profile-mini-stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-2);
+    }
+
+    .mini-stat-box {
+        background-color: var(--color-surface-card);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-sm);
+        padding: var(--space-2);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .mini-stat-label {
+        font-size: 0.62rem;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        color: var(--color-text-muted);
+        text-transform: uppercase;
+    }
+
+    .mini-stat-value {
+        font-family: var(--font-display);
+        font-size: 0.95rem;
+        letter-spacing: 0.6px;
+    }
+
+    .mini-stat-accent {
+        color: var(--color-accent);
+    }
+
+    .mini-stat-primary {
+        color: var(--color-primary);
+    }
+
+    .profile-squad-card {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-lg);
+        padding: var(--space-3);
+        box-shadow: 0 4px 16px var(--color-shadow);
+    }
+
+    .squad-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: var(--space-2);
+    }
+
+    .squad-card-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        letter-spacing: 0.6px;
+        color: var(--color-text);
+        text-transform: uppercase;
+    }
+
+    .squad-status-badge {
+        font-size: 0.62rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #10b981;
+        background-color: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        padding: 2px 8px;
+        border-radius: var(--border-radius-full);
+        white-space: nowrap;
+    }
+
+    .squad-card-desc {
+        margin: 0;
+        font-size: 0.74rem;
+        line-height: 1.45;
+        color: var(--color-text-muted);
+    }
+
+    /* Prawa kolumna: Baner Ściany Sław */
+    .hall-header-card {
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-lg);
+        padding: var(--space-4);
+        align-items: center;
+        gap: var(--space-4);
+        box-shadow: 0 6px 20px var(--color-shadow);
+    }
+
+    .hall-archive-meta {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        margin-bottom: 4px;
+    }
+
+    .hall-archive-pill {
+        font-size: 0.62rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        background-color: var(--color-accent-muted);
+        color: var(--color-accent);
+        border: 1px solid var(--color-accent);
+        padding: 2px 8px;
+        border-radius: 4px;
+    }
+
+    .hall-archive-sector {
+        font-size: 0.65rem;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        color: var(--color-text-muted);
+    }
+
+    .hall-title {
+        font-size: 2rem;
+    }
+
+    .hall-sticker-tag {
+        display: none;
+    }
+
+    .hall-subtitle {
+        font-size: 0.8rem;
+        font-style: normal;
+        max-width: 520px;
+    }
+
+    .hall-counter-mobile {
+        display: none;
+    }
+
+    .hall-counter-desktop {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        background-color: var(--color-surface-card);
+        border: 1px solid var(--color-border-card);
+        border-radius: var(--border-radius);
+        padding: var(--space-2) var(--space-3);
+        min-width: 118px;
+        text-align: center;
+    }
+
+    .hall-counter-caption {
+        font-size: 0.6rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+        text-transform: uppercase;
+    }
+
+    .hall-counter-value {
+        font-family: var(--font-display);
+        font-size: 1.05rem;
+        color: var(--color-primary);
+        letter-spacing: 0.5px;
+    }
+
+    /* Siatka 3x2 na desktopie */
+    .hall-stickers-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--space-3);
+    }
+
+    .hall-sticker-card,
+    .hall-sticker-card:nth-child(odd),
+    .hall-sticker-card:nth-child(even) {
+        transform: none;
+        padding: var(--space-3);
+        border-width: 1px;
+        border-color: var(--color-border);
+    }
+
+    .hall-sticker-card:hover {
+        transform: translateY(-4px);
+    }
+
+    .sticker-code {
+        display: inline;
+        font-size: 0.68rem;
+        font-weight: 800;
+        color: var(--color-text-muted);
+    }
+
+    .sticker-desc-short {
+        display: none;
+    }
+
+    .sticker-desc-long {
+        display: block;
+        margin: 0;
+        font-size: 0.72rem;
+        line-height: 1.4;
+        color: var(--color-text-muted);
+    }
+
+    /* Stopka kolekcji */
+    .hall-footer-note {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-3);
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        padding: var(--space-2) var(--space-3);
+        font-size: 0.74rem;
+        color: var(--color-text-muted);
+    }
+
+    .hall-footer-note p {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+    }
+
+    .hall-footer-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background-color: rgba(255, 42, 95, 0.14);
+        border: 1px solid var(--color-primary);
+        font-size: 0.8rem;
+    }
+
+    .hall-footer-updated {
+        font-size: 0.65rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+}
