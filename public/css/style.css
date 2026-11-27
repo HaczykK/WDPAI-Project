@@ -1643,3 +1643,455 @@ body.auth-body {
         display: none;
     }
 }
+
+/* ==========================================================================
+   Widok Profilu i Ściany Sław (/profile) - Wariant Mobile-First
+   ========================================================================== */
+.profile-top-header .header-top {
+    gap: var(--space-2);
+}
+
+.profile-top-header .header-brand h1 {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    letter-spacing: 1.5px;
+    line-height: 1.1;
+}
+
+.profile-league-subtitle {
+    color: var(--color-accent);
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+/* Elementy przeznaczone wyłącznie dla układu desktopowego */
+.header-user-pill,
+.profile-note-box,
+.profile-mini-stats,
+.profile-squad-card,
+.hall-archive-meta,
+.hall-counter-desktop,
+.sticker-code,
+.sticker-desc-long,
+.hall-footer-note {
+    display: none;
+}
+
+.profile-layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-3);
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+.profile-sidebar-column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+/* Główna karta profilu gracza */
+.profile-hero-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    box-shadow: 0 6px 20px var(--color-shadow);
+    transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.profile-hero-top {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+}
+
+.profile-avatar-box {
+    position: relative;
+    width: 82px;
+    height: 82px;
+    min-width: 82px;
+    background-color: var(--color-surface-card);
+    border: 2px solid var(--color-border-card);
+    border-radius: var(--border-radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px var(--color-shadow);
+}
+
+.profile-avatar-placeholder {
+    font-size: 2.2rem;
+}
+
+.profile-live-badge {
+    position: absolute;
+    bottom: -8px;
+    right: -8px;
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    letter-spacing: 0.8px;
+    padding: 2px 9px;
+    border-radius: var(--border-radius-full);
+    border: 2px solid var(--color-surface);
+    transform: rotate(-4deg);
+    box-shadow: 0 3px 10px var(--color-primary-glow);
+}
+
+.profile-identity {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.profile-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.profile-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-full);
+    color: var(--color-text);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.profile-action-btn:hover {
+    background-color: var(--color-surface-hover);
+    border-color: var(--color-accent);
+}
+
+.profile-action-logout {
+    color: var(--color-primary);
+    border-color: rgba(255, 42, 95, 0.35);
+}
+
+.profile-action-logout:hover {
+    border-color: var(--color-primary);
+}
+
+.profile-nickname {
+    margin: 2px 0 0;
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profile-rank-line {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--color-accent);
+}
+
+.online-dot {
+    width: 8px;
+    height: 8px;
+    min-width: 8px;
+    border-radius: 50%;
+    background-color: #10b981;
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
+}
+
+.profile-location-line {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* Kafelek obecności na ustawkach */
+.profile-attendance-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--space-2) var(--space-3);
+}
+
+.attendance-label-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.attendance-check-icon {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--color-accent);
+    background-color: var(--color-accent-muted);
+    color: var(--color-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 900;
+}
+
+.attendance-title {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--color-text);
+}
+
+.attendance-sub {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--color-text-muted);
+}
+
+.attendance-counter {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    line-height: 1;
+    color: var(--color-primary);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--border-radius-sm);
+    padding: 6px 14px;
+    box-shadow: 0 2px 8px var(--color-shadow);
+}
+
+/* Sekcja Ściana Sław */
+.profile-hall-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.hall-header-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.hall-header-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.hall-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.hall-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    line-height: 1.05;
+    letter-spacing: 1px;
+    color: var(--color-text);
+}
+
+.hall-sticker-tag {
+    display: inline-block;
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    padding: 3px 10px;
+    border-radius: var(--border-radius-full);
+    transform: rotate(-3deg);
+    box-shadow: 0 3px 10px var(--color-primary-glow);
+    white-space: nowrap;
+}
+
+.hall-subtitle {
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+.hall-counter-mobile {
+    display: inline-block;
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--border-radius-sm);
+    padding: 5px 8px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* Siatka vlepek (2 kolumny na telefonie) */
+.hall-stickers-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-2);
+}
+
+.hall-sticker-card {
+    background-color: var(--color-surface);
+    border: 2px solid var(--color-border-card);
+    border-radius: var(--border-radius);
+    padding: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-shadow: 0 4px 14px var(--color-shadow);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hall-sticker-card:nth-child(odd) {
+    transform: rotate(-0.8deg);
+}
+
+.hall-sticker-card:nth-child(even) {
+    transform: rotate(0.8deg);
+}
+
+.hall-sticker-card:hover {
+    transform: translateY(-3px) rotate(0deg);
+    border-color: var(--color-primary);
+    box-shadow: 0 8px 20px var(--color-shadow-lg);
+}
+
+.sticker-card-tags {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+}
+
+.sticker-cat-pill {
+    font-size: 0.56rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+}
+
+.sticker-cat-pill.tone-danger {
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+}
+
+.sticker-cat-pill.tone-success {
+    background-color: #10b981;
+    color: #052e16;
+}
+
+.sticker-cat-pill.tone-warning {
+    background-color: #eab308;
+    color: #1f1600;
+}
+
+.sticker-cat-pill.tone-orange {
+    background-color: #f97316;
+    color: #1f0a00;
+}
+
+.sticker-cat-pill.tone-gold {
+    background-color: #f59e0b;
+    color: #1f1400;
+}
+
+.sticker-cat-pill.tone-neutral {
+    background-color: var(--color-text);
+    color: var(--color-bg);
+}
+
+.sticker-sub-tag {
+    font-size: 0.56rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+}
+
+.sticker-artwork-frame {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    background-color: var(--color-surface-card);
+    border: 1px dashed var(--color-border-card);
+    border-radius: var(--border-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sticker-artwork-icon {
+    font-size: 2.5rem;
+    filter: drop-shadow(0 4px 8px var(--color-shadow));
+}
+
+.sticker-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.sticker-name-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px;
+}
+
+.sticker-card-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--color-text);
+}
+
+.sticker-desc-short {
+    margin: 0;
+    font-size: 0.68rem;
+    color: var(--color-text-muted);
+    line-height: 1.3;
+    font-style: italic;
+}
