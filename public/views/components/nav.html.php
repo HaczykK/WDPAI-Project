@@ -1,32 +1,33 @@
+<?php $currentNav = (string) ($activeNav ?? 'home'); ?>
 <nav class="mobile-nav" aria-label="Główna nawigacja">
     <h2 class="visually-hidden">Nawigacja główna</h2>
     <ul class="mobile-nav-list">
         <li class="mobile-nav-item">
-            <a href="/home" class="mobile-nav-link active">
+            <a href="/home" class="mobile-nav-link<?= $currentNav === 'home' ? ' active' : '' ?>"<?= $currentNav === 'home' ? ' aria-current="page"' : '' ?>>
                 <span class="nav-icon">🏠</span>
                 <span>Baza</span>
             </a>
         </li>
         <li class="mobile-nav-item">
-            <a href="/rejon" class="mobile-nav-link">
+            <a href="/rejon" class="mobile-nav-link<?= $currentNav === 'rejon' ? ' active' : '' ?>"<?= $currentNav === 'rejon' ? ' aria-current="page"' : '' ?>>
                 <span class="nav-icon">🎯</span>
                 <span>Rejon</span>
             </a>
         </li>
         <li class="mobile-nav-item nav-item-action">
-            <a href="/game-create" class="mobile-nav-link mobile-nav-link-add" aria-label="Dodaj ustawkę">
+            <a href="/game-create" class="mobile-nav-link mobile-nav-link-add<?= $currentNav === 'game-create' ? ' active' : '' ?>" aria-label="Dodaj ustawkę"<?= $currentNav === 'game-create' ? ' aria-current="page"' : '' ?>>
                 <span class="nav-icon-add">+</span>
                 <span class="nav-label-add">Dodaj ustawkę</span>
             </a>
         </li>
         <li class="mobile-nav-item">
-            <a href="/szatnia" class="mobile-nav-link">
+            <a href="/szatnia" class="mobile-nav-link<?= $currentNav === 'szatnia' ? ' active' : '' ?>"<?= $currentNav === 'szatnia' ? ' aria-current="page"' : '' ?>>
                 <span class="nav-icon">👕</span>
                 <span>Szatnia</span>
             </a>
         </li>
         <li class="mobile-nav-item">
-            <a href="/profile" class="mobile-nav-link">
+            <a href="/profile" class="mobile-nav-link<?= $currentNav === 'profile' ? ' active' : '' ?>"<?= $currentNav === 'profile' ? ' aria-current="page"' : '' ?>>
                 <span class="nav-icon">👤</span>
                 <span>Profil</span>
             </a>

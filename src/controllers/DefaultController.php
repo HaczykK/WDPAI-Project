@@ -11,6 +11,7 @@ final class DefaultController extends AppController
     {
         $this->render('home', [
             'pageTitle' => 'DoGrywka - Baza',
+            'activeNav' => 'home',
         ]);
     }
 
