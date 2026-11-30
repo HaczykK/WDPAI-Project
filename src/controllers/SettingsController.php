@@ -23,10 +23,8 @@ final class SettingsController extends AppController
             'notify_blik_pings' => true,
             'district' => 'Sektor 04 (Mokotów / Ochota)',
             'search_radius' => 3,
-            'live_radar' => true,
             'visibility' => 'public',
             'blik_number' => '504 123 987',
-            'password_updated_days' => 40,
         ];
 
         $this->render('settings', [

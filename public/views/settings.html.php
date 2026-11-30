@@ -32,10 +32,8 @@
         $notifyBlikPings = !empty($settingsData['notify_blik_pings']);
         $district = (string) ($settingsData['district'] ?? 'Sektor 04 (Mokotów / Ochota)');
         $searchRadius = (int) ($settingsData['search_radius'] ?? 3);
-        $liveRadar = !empty($settingsData['live_radar']);
         $visibility = (string) ($settingsData['visibility'] ?? 'public');
         $blikNumber = (string) ($settingsData['blik_number'] ?? '504 123 987');
-        $passwordUpdatedDays = (int) ($settingsData['password_updated_days'] ?? 40);
     ?>
 
     <header class="app-header settings-top-header">
@@ -215,31 +213,9 @@
                             >
                             <div class="settings-range-scale" aria-hidden="true">
                                 <span>1 km</span>
-                                <span>3 km (Spacer)</span>
                                 <span>5 km</span>
                                 <span>10 km (Całe miasto)</span>
                             </div>
-                        </div>
-
-                        <div class="settings-row settings-toggle-row">
-                            <label for="live-radar" class="settings-row-info">
-                                <span class="settings-row-title">
-                                    Radar obecności na orliku
-                                    <span class="settings-live-pill">LIVE</span>
-                                </span>
-                                <span class="settings-row-desc">Pokaż ziomalom z ekipy, że jesteś gotowy do gry</span>
-                            </label>
-                            <label class="toggle-switch">
-                                <input
-                                    type="checkbox"
-                                    id="live-radar"
-                                    name="live_radar"
-                                    value="1"
-                                    class="toggle-input"
-                                    <?= $liveRadar ? 'checked' : '' ?>
-                                >
-                                <span class="toggle-slider" aria-hidden="true"></span>
-                            </label>
                         </div>
                     </div>
                 </section>
@@ -255,17 +231,6 @@
                     </header>
 
                     <div class="settings-rows-list">
-                        <a href="/forgot-password" class="settings-row settings-link-row">
-                            <div class="settings-row-with-icon">
-                                <span class="settings-row-icon" aria-hidden="true">🔒</span>
-                                <div class="settings-row-info">
-                                    <span class="settings-row-title">Zmień hasło dostępu</span>
-                                    <span class="settings-row-desc">Ostatnia zmiana: <?= $passwordUpdatedDays ?> dni temu</span>
-                                </div>
-                            </div>
-                            <span class="settings-chevron" aria-hidden="true">›</span>
-                        </a>
-
                         <div class="settings-row settings-select-row">
                             <div class="settings-row-with-icon">
                                 <span class="settings-row-icon" aria-hidden="true">👁</span>
