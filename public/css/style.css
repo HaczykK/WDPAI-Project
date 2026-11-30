@@ -3060,3 +3060,100 @@ body.auth-body {
     border-color: var(--color-primary);
     transform: translateY(-2px);
 }
+
+/* ==========================================================================
+   Widok Ustawień (/settings) - Wariant Tablet / Desktop
+   ========================================================================== */
+@media (min-width: 768px) {
+    .settings-top-header {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) 0;
+    }
+
+    .settings-mobile-title-wrap {
+        display: none;
+    }
+
+    .settings-header-top {
+        justify-content: flex-end;
+    }
+
+    .settings-header-actions {
+        align-items: center;
+        gap: var(--space-2);
+    }
+
+    .settings-live-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-full);
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+    }
+
+    .live-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background-color: var(--color-primary);
+        box-shadow: 0 0 8px var(--color-primary-glow);
+    }
+
+    .settings-layout {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) var(--space-5);
+    }
+
+    .settings-profile-card {
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .settings-edit-profile-link {
+        padding: 8px 16px;
+        height: auto;
+        font-size: 0.72rem;
+        font-weight: 900;
+        letter-spacing: 0.6px;
+        color: var(--color-text);
+    }
+
+    .settings-edit-profile-text {
+        display: inline;
+    }
+
+    .logout-mobile-text {
+        display: none;
+    }
+
+    .logout-desktop-text {
+        display: inline;
+    }
+}
+
+@media (min-width: 1024px) {
+    .settings-sections-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4);
+        align-items: start;
+    }
+
+    .settings-actions-column {
+        padding-top: 26px;
+    }
+
+    .settings-legal-links {
+        justify-content: flex-start;
+        padding: 0 4px;
+    }
+}
