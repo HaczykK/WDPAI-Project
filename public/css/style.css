@@ -682,6 +682,10 @@ a {
     display: none; /* Domyślnie ukryty na telefonach */
 }
 
+.nav-item-settings {
+    display: none; /* Na telefonie do ustawień wchodzi się przez ikonę ⚙️ w nagłówku */
+}
+
 /* ==========================================================================
    Przycisk przełączania motywu (.theme-toggle)
    ========================================================================== */
@@ -860,6 +864,10 @@ a {
 
     .nav-label-add {
         display: inline;
+    }
+
+    .nav-item-settings {
+        display: list-item;
     }
 
     /* Przycisk motywu w wersji desktopowej na dole sidebara */

@@ -32,6 +32,12 @@
                 <span>Profil</span>
             </a>
         </li>
+        <li class="mobile-nav-item nav-item-settings">
+            <a href="/settings" class="mobile-nav-link<?= $currentNav === 'settings' ? ' active' : '' ?>"<?= $currentNav === 'settings' ? ' aria-current="page"' : '' ?>>
+                <span class="nav-icon">⚙️</span>
+                <span>Ustawienia</span>
+            </a>
+        </li>
         <li class="mobile-nav-item nav-item-theme">
             <button type="button" class="theme-toggle" aria-label="Przełącz motyw" title="Przełącz motyw">
                 <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
