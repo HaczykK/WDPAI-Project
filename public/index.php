@@ -21,6 +21,7 @@ $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/home', DefaultController::class, 'index');
 $routing->get('/profile', ProfileController::class, 'show');
 $routing->get('/settings', SettingsController::class, 'show');
+$routing->post('/settings', SettingsController::class, 'update');
 $routing->get('/game/{id}', GameController::class, 'show');
 
 $routeFound = $routing->dispatch(
