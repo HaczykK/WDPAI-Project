@@ -293,5 +293,6 @@
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
     <script src="/js/theme.js" defer></script>
+    <script src="/js/settings.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/settings.js') ?>" defer></script>
 </body>
 </html>
