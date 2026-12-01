@@ -3578,3 +3578,396 @@ body.auth-body {
     opacity: 0.9;
     transform: translateY(-1px);
 }
+
+/* ==========================================================================
+   Widok Szatni (/locker-room) - Mobile-First cz. 2 (Lista składu, Ławka, Regulamin)
+   ========================================================================== */
+.locker-squad-section {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    box-shadow: 0 6px 20px var(--color-shadow);
+}
+
+.locker-squad-header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.locker-squad-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+    letter-spacing: 0.8px;
+    color: var(--color-text);
+}
+
+.locker-squad-subtitle {
+    margin: 2px 0 0;
+    font-size: 0.7rem;
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+.locker-ping-all-btn {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    background-color: rgba(255, 42, 95, 0.14);
+    border: 1px solid rgba(255, 42, 95, 0.45);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-primary);
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.locker-ping-all-btn:hover {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+    transform: translateY(-1px);
+}
+
+.locker-squad-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.locker-squad-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--space-2);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.locker-squad-row.is-me {
+    border-color: var(--color-accent);
+}
+
+.locker-squad-row.is-unpaid {
+    background-color: rgba(255, 42, 95, 0.08);
+    border-color: rgba(255, 42, 95, 0.45);
+}
+
+.squad-player-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.squad-slot-num {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--color-text-muted);
+    min-width: 18px;
+}
+
+.squad-initials {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: var(--border-radius-sm);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    color: var(--color-text);
+    font-size: 0.68rem;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.squad-name-wrap {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.squad-name-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.squad-nickname {
+    font-size: 0.78rem;
+    font-weight: 900;
+    color: var(--color-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.squad-role-badge,
+.squad-me-badge {
+    font-size: 0.54rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    text-transform: uppercase;
+}
+
+.squad-role-badge {
+    background-color: rgba(255, 42, 95, 0.16);
+    color: var(--color-primary);
+    border: 1px solid rgba(255, 42, 95, 0.35);
+}
+
+.squad-me-badge {
+    background-color: var(--color-accent-muted);
+    color: var(--color-accent);
+    border: 1px solid var(--color-accent);
+}
+
+.squad-note-mobile {
+    font-size: 0.66rem;
+    color: var(--color-text-muted);
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.squad-status-cell {
+    flex-shrink: 0;
+}
+
+.squad-status-badge {
+    display: inline-block;
+    font-size: 0.62rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: var(--border-radius-full);
+    white-space: nowrap;
+}
+
+.squad-status-badge.is-paid {
+    color: #10b981;
+    background-color: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.squad-status-badge.is-waiting {
+    color: var(--color-primary);
+    background-color: rgba(255, 42, 95, 0.14);
+    border: 1px solid rgba(255, 42, 95, 0.45);
+}
+
+/* Na telefonie chowamy sam tekst 'ROZLICZONY', a pokazujemy przycisk PINGNIJ gdy dłużnik */
+.squad-settled-text {
+    display: none;
+}
+
+.locker-squad-row:not(.is-unpaid) .squad-action-cell {
+    display: none;
+}
+
+.locker-ping-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+    border: none;
+    border-radius: var(--border-radius-sm);
+    font-family: inherit;
+    font-size: 0.64rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 2px 10px var(--color-primary-glow);
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.locker-ping-btn:hover {
+    background-color: var(--color-primary-hover);
+    transform: translateY(-1px);
+}
+
+/* Ławka rezerwowych */
+.locker-bench-card,
+.locker-rules-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-shadow: 0 4px 16px var(--color-shadow);
+}
+
+.locker-bench-count {
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--color-accent);
+    white-space: nowrap;
+}
+
+.locker-bench-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.locker-bench-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--space-2);
+}
+
+.bench-player-info {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.bench-code {
+    font-size: 0.68rem;
+    font-weight: 900;
+    color: var(--color-accent);
+    background-color: var(--color-accent-muted);
+    border-radius: 4px;
+    padding: 3px 6px;
+    white-space: nowrap;
+}
+
+.bench-nickname {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 900;
+    color: var(--color-text);
+}
+
+.bench-note {
+    display: block;
+    font-size: 0.66rem;
+    color: var(--color-text-muted);
+    font-style: italic;
+}
+
+.locker-summon-btn {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.64rem;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.locker-summon-btn:hover {
+    background-color: var(--color-surface-hover);
+    border-color: var(--color-accent);
+}
+
+.locker-bench-form {
+    margin-top: 2px;
+}
+
+.locker-join-bench-btn {
+    width: 100%;
+    padding: 9px var(--space-2);
+    background-color: var(--color-surface-card);
+    border: 1px dashed var(--color-border-card);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.locker-join-bench-btn:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    background-color: rgba(255, 42, 95, 0.06);
+}
+
+/* Regulamin szatni */
+.locker-rules-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.locker-rule-item {
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    padding: var(--space-2) var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.locker-rule-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 900;
+    color: var(--color-text);
+}
+
+.locker-rule-num {
+    color: var(--color-primary);
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+}
+
+.locker-rule-desc {
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.4;
+    color: var(--color-text-muted);
+}
