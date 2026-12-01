@@ -21,7 +21,7 @@
             </a>
         </li>
         <li class="mobile-nav-item">
-            <a href="/szatnia" class="mobile-nav-link<?= $currentNav === 'szatnia' ? ' active' : '' ?>"<?= $currentNav === 'szatnia' ? ' aria-current="page"' : '' ?>>
+            <a href="/locker-room" class="mobile-nav-link<?= $currentNav === 'locker-room' ? ' active' : '' ?>"<?= $currentNav === 'locker-room' ? ' aria-current="page"' : '' ?>>
                 <span class="nav-icon">👕</span>
                 <span>Szatnia</span>
             </a>

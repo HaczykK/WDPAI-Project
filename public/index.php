@@ -6,6 +6,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use App\Controller\DefaultController;
 use App\Controller\GameController;
+use App\Controller\LockerRoomController;
 use App\Controller\ProfileController;
 use App\Controller\SecurityController;
 use App\Controller\SettingsController;
@@ -19,6 +20,7 @@ $routing->post('/login', SecurityController::class, 'login');
 $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/home', DefaultController::class, 'index');
+$routing->get('/locker-room', LockerRoomController::class, 'show');
 $routing->get('/profile', ProfileController::class, 'show');
 $routing->get('/settings', SettingsController::class, 'show');
 $routing->post('/settings', SettingsController::class, 'update');
