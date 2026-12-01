@@ -21,6 +21,7 @@ $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/home', DefaultController::class, 'index');
 $routing->get('/locker-room', LockerRoomController::class, 'show');
+$routing->post('/locker-room', LockerRoomController::class, 'handleAction');
 $routing->get('/profile', ProfileController::class, 'show');
 $routing->get('/settings', SettingsController::class, 'show');
 $routing->post('/settings', SettingsController::class, 'update');

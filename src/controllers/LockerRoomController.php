@@ -14,7 +14,70 @@ final class LockerRoomController extends AppController
             : 48;
 
         $activeGame = $games[$requestedId] ?? reset($games);
+        $this->renderLockerRoom($games, $activeGame);
+    }
 
+    public function handleAction(): void
+    {
+        $games = $this->getMockUserGames();
+        $rawGameId = (string) ($_POST['game_id'] ?? '');
+        $action = trim((string) ($_POST['action'] ?? ''));
+
+        if (!ctype_digit($rawGameId) || !isset($games[(int) $rawGameId])) {
+            $fallbackGame = reset($games);
+            $this->renderLockerRoom(
+                $games,
+                $fallbackGame,
+                errorMessage: 'Nie znaleziono wskazanej szatni.',
+            );
+            return;
+        }
+
+        $activeGame = $games[(int) $rawGameId];
+
+        if ($action !== 'join_bench') {
+            $this->renderLockerRoom(
+                $games,
+                $activeGame,
+                errorMessage: 'Nieznana akcja formularza szatni.',
+            );
+            return;
+        }
+
+        if ($this->isPlayerInSquad($activeGame['squad'] ?? [])) {
+            $this->renderLockerRoom(
+                $games,
+                $activeGame,
+                errorMessage: 'Jesteś już w głównym składzie tej ustawki — nie musisz dopisywać się do ławki rezerwowych.',
+            );
+            return;
+        }
+
+        // TODO: zapis zgłoszenia na ławkę rezerwowych w PostgreSQL w etapie bazy danych
+        $this->renderLockerRoom(
+            $games,
+            $activeGame,
+            actionMessage: 'Zgłoszenie na ławkę rezerwowych jest poprawne! Zapis w bazie podepniemy w kolejnym etapie.',
+        );
+    }
+
+    private function isPlayerInSquad(array $squad): bool
+    {
+        foreach ($squad as $member) {
+            if (!empty($member['isMe'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function renderLockerRoom(
+        array $games,
+        array $activeGame,
+        ?string $actionMessage = null,
+        ?string $errorMessage = null,
+    ): void {
         $this->render('locker-room', [
             'pageTitle' => 'DoGrywka - Szatnia',
             'activeNav' => 'locker-room',
@@ -25,6 +88,8 @@ final class LockerRoomController extends AppController
             ],
             'userGames' => array_values($games),
             'activeGame' => $activeGame,
+            'actionMessage' => $actionMessage,
+            'errorMessage' => $errorMessage,
         ]);
     }
 

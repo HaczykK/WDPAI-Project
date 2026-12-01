@@ -90,8 +90,13 @@
             </nav>
         <?php endif; ?>
 
-        <!-- Komunikat zwrotny z akcji (przygotowany pod POST w późniejszym kroku) -->
-        <?php if (!empty($actionMessage)): ?>
+        <!-- Komunikat zwrotny z akcji POST -->
+        <?php if (!empty($errorMessage)): ?>
+            <div class="auth-alert auth-alert-error" role="alert">
+                <span class="alert-icon" aria-hidden="true">⚠️</span>
+                <span class="alert-message"><?= htmlspecialchars((string) $errorMessage, ENT_QUOTES, 'UTF-8') ?></span>
+            </div>
+        <?php elseif (!empty($actionMessage)): ?>
             <div class="auth-alert auth-alert-success" role="status">
                 <span class="alert-icon" aria-hidden="true">✔</span>
                 <span class="alert-message"><?= htmlspecialchars((string) $actionMessage, ENT_QUOTES, 'UTF-8') ?></span>
