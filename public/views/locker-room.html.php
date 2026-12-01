@@ -383,5 +383,6 @@
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
     <script src="/js/theme.js" defer></script>
+    <script src="/js/locker-room.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/locker-room.js') ?>" defer></script>
 </body>
 </html>
