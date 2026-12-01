@@ -3971,3 +3971,194 @@ body.auth-body {
     line-height: 1.4;
     color: var(--color-text-muted);
 }
+
+/* ==========================================================================
+   Widok Szatni (/locker-room) - Wariant Tablet / Desktop
+   ========================================================================== */
+@media (min-width: 768px) {
+    .locker-top-header {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) 0;
+    }
+
+    .locker-top-header .header-brand {
+        display: none;
+    }
+
+    .locker-top-header .header-top {
+        justify-content: space-between;
+        gap: var(--space-3);
+    }
+
+    .locker-sector-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-full);
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.8px;
+        color: var(--color-text-muted);
+    }
+
+    .locker-layout {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) var(--space-5);
+        gap: var(--space-4);
+    }
+
+    .locker-switcher {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        padding: var(--space-2) var(--space-3);
+    }
+
+    /* Pasek ostrzegawczy terminu zbiórki */
+    .locker-alert-strip {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--space-3);
+        background-color: rgba(245, 158, 11, 0.1);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        border-radius: var(--border-radius);
+        padding: var(--space-2) var(--space-3);
+    }
+
+    .locker-alert-text {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: var(--color-primary);
+    }
+
+    .locker-reservation-code {
+        font-size: 0.65rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-accent);
+        white-space: nowrap;
+    }
+
+    /* Niebieski kafelek stawki na karcie meczu */
+    .locker-match-title {
+        font-size: 1.55rem;
+    }
+
+    .locker-fee-badge {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: var(--space-2) var(--space-3);
+        background-color: var(--color-accent);
+        color: #031525;
+        border-radius: var(--border-radius);
+        min-width: 92px;
+        text-align: center;
+        box-shadow: 0 4px 14px rgba(0, 210, 255, 0.25);
+    }
+
+    .locker-fee-label,
+    .locker-fee-unit {
+        font-size: 0.56rem;
+        font-weight: 900;
+        letter-spacing: 0.6px;
+    }
+
+    .locker-fee-value {
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        line-height: 1.1;
+    }
+
+    /* Nagłówek listy składu i układ tabelaryczny */
+    .locker-squad-header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .locker-squad-columns {
+        display: grid;
+        grid-template-columns: 1.5fr 0.9fr 1.2fr 0.8fr;
+        gap: var(--space-2);
+        padding: 0 var(--space-2) 4px;
+        border-bottom: 1px solid var(--color-border);
+        font-size: 0.62rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+    }
+
+    .locker-squad-columns span:last-child {
+        text-align: right;
+    }
+
+    .locker-squad-row {
+        display: grid;
+        grid-template-columns: 1.5fr 0.9fr 1.2fr 0.8fr;
+        align-items: center;
+        gap: var(--space-2);
+        padding: var(--space-2) var(--space-2);
+    }
+
+    .squad-note-mobile {
+        display: none;
+    }
+
+    .squad-note-cell {
+        display: block;
+        font-size: 0.7rem;
+        color: var(--color-text-muted);
+        font-style: italic;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .locker-squad-row:not(.is-unpaid) .squad-action-cell {
+        display: block;
+    }
+
+    .squad-action-cell {
+        text-align: right;
+    }
+
+    .squad-settled-text {
+        display: inline;
+        font-size: 0.64rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+        text-transform: uppercase;
+    }
+
+    .locker-squad-row.is-me .squad-settled-text {
+        color: var(--color-accent);
+    }
+}
+
+@media (min-width: 1080px) {
+    .locker-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.95fr);
+        gap: var(--space-4);
+        align-items: start;
+    }
+}
