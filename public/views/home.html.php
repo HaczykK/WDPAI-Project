@@ -25,9 +25,9 @@
                     <span class="dot-badge"></span>
                     <span>🔔</span>
                 </button>
-                <button type="button" class="header-btn" aria-label="Ustawienia">
+                <a href="/settings" class="header-btn" aria-label="Ustawienia" title="Ustawienia">
                     <span>⚙️</span>
-                </button>
+                </a>
             </div>
         </div>
 
