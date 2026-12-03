@@ -23,58 +23,230 @@
         $title = (string) ($gameData['title'] ?? 'Ustawka sportowa');
         $sport = (string) ($gameData['sport'] ?? 'Piłka nożna');
         $location = (string) ($gameData['location'] ?? 'Orlik');
+        $facility = (string) ($gameData['facility'] ?? $location);
         $date = (string) ($gameData['date'] ?? '2026-11-10');
+        $dateLabel = (string) ($gameData['dateLabel'] ?? $date);
         $time = (string) ($gameData['time'] ?? '18:00');
+        $duration = (string) ($gameData['duration'] ?? '90 min');
+        $slotsFilled = (int) ($gameData['slotsFilled'] ?? 0);
+        $slotsTotal = (int) ($gameData['slotsTotal'] ?? 12);
         $missingPlayers = (int) ($gameData['missingPlayers'] ?? 0);
+        $costPerPerson = (int) ($gameData['costPerPerson'] ?? 0);
+        $organizer = $gameData['organizer'] ?? [];
+        $equipment = (string) ($gameData['equipment'] ?? '');
         $description = (string) ($gameData['description'] ?? 'Brak opisu.');
+        $participants = $gameData['participants'] ?? [];
+        $isJoined = !empty($gameData['isJoined']);
+        $fillPercent = $slotsTotal > 0 ? (int) round(($slotsFilled / $slotsTotal) * 100) : 0;
     ?>
 
     <header class="app-header game-details-header">
         <div class="header-top">
             <div class="header-brand">
                 <h1>DOGRYWKA</h1>
-                <span class="header-subtitle">SZCZEGÓŁY USTAWKI #<?= $gameId ?></span>
+                <span class="header-subtitle details-subtitle">USTAWKA #<?= $gameId ?> // SZCZEGÓŁY</span>
             </div>
             <div class="header-actions">
                 <a href="/home" class="details-back-btn" aria-label="Wróć do bazy">
                     <span aria-hidden="true">←</span>
                     <span>Wróć do bazy</span>
                 </a>
+                <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
+                    <span>⚙️</span>
+                </a>
             </div>
         </div>
     </header>
 
     <main class="game-details-layout">
-        <article class="details-main-card">
-            <header>
-                <span><?= htmlspecialchars($sport, ENT_QUOTES, 'UTF-8') ?></span>
-                <h2><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></h2>
-                <p>ID ustawki: #<?= $gameId ?></p>
-            </header>
+        <!-- Komunikaty akcji POST (dołączenie / rezygnacja) -->
+        <?php if (!empty($errorMessage)): ?>
+            <div class="auth-alert auth-alert-error" role="alert">
+                <span class="alert-icon" aria-hidden="true">⚠️</span>
+                <span class="alert-message"><?= htmlspecialchars((string) $errorMessage, ENT_QUOTES, 'UTF-8') ?></span>
+            </div>
+        <?php elseif (!empty($actionMessage)): ?>
+            <div class="auth-alert auth-alert-success" role="status">
+                <span class="alert-icon" aria-hidden="true">✔</span>
+                <span class="alert-message"><?= htmlspecialchars((string) $actionMessage, ENT_QUOTES, 'UTF-8') ?></span>
+            </div>
+        <?php endif; ?>
 
-            <section>
-                <h3>Szczegóły wydarzenia</h3>
-                <dl>
-                    <dt>Lokalizacja:</dt>
-                    <dd><?= htmlspecialchars($location, ENT_QUOTES, 'UTF-8') ?></dd>
+        <div class="details-grid">
+            <!-- Lewa / główna kolumna -->
+            <div class="details-main-column">
+                <!-- Karta główna ustawki -->
+                <article class="details-hero-card">
+                    <header class="details-hero-top">
+                        <div class="details-badges-row">
+                            <span class="match-discipline-badge"><?= htmlspecialchars($sport, ENT_QUOTES, 'UTF-8') ?></span>
+                            <span class="details-id-tag">#<?= $gameId ?></span>
+                        </div>
+                        <span class="details-slots-pill<?= $missingPlayers <= 1 ? ' is-urgent' : '' ?>">
+                            <?= $missingPlayers > 0 ? 'Brakuje ' . $missingPlayers : 'Komplet' ?>
+                        </span>
+                    </header>
 
-                    <dt>Data i godzina:</dt>
-                    <dd>
-                        <time datetime="<?= htmlspecialchars($date . 'T' . $time, ENT_QUOTES, 'UTF-8') ?>">
-                            <?= htmlspecialchars($date, ENT_QUOTES, 'UTF-8') ?>, godz. <?= htmlspecialchars($time, ENT_QUOTES, 'UTF-8') ?>
-                        </time>
-                    </dd>
+                    <h2 class="details-title"><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></h2>
 
-                    <dt>Brakujący gracze:</dt>
-                    <dd><?= $missingPlayers ?></dd>
-                </dl>
-            </section>
+                    <dl class="details-meta-grid">
+                        <div class="details-meta-tile">
+                            <dt><span aria-hidden="true">📅</span> Termin</dt>
+                            <dd>
+                                <time datetime="<?= htmlspecialchars($date . 'T' . $time, ENT_QUOTES, 'UTF-8') ?>">
+                                    <?= htmlspecialchars($dateLabel, ENT_QUOTES, 'UTF-8') ?> • <?= htmlspecialchars($time, ENT_QUOTES, 'UTF-8') ?>
+                                </time>
+                                <span class="details-meta-sub"><?= htmlspecialchars($duration, ENT_QUOTES, 'UTF-8') ?></span>
+                            </dd>
+                        </div>
 
-            <section>
-                <h3>Opis</h3>
-                <p><?= htmlspecialchars($description, ENT_QUOTES, 'UTF-8') ?></p>
-            </section>
-        </article>
+                        <div class="details-meta-tile">
+                            <dt><span aria-hidden="true">💰</span> Zrzutka</dt>
+                            <dd>
+                                <strong><?= $costPerPerson > 0 ? $costPerPerson . ' PLN / os.' : 'Darmowa (0 PLN)' ?></strong>
+                                <span class="details-meta-sub"><?= $costPerPerson > 0 ? 'BLIK lub na miejscu' : 'Obiekt otwarty' ?></span>
+                            </dd>
+                        </div>
+
+                        <div class="details-meta-tile details-meta-wide">
+                            <dt><span aria-hidden="true">📍</span> Obiekt i adres</dt>
+                            <dd class="details-location-dd">
+                                <div>
+                                    <strong><?= htmlspecialchars($facility, ENT_QUOTES, 'UTF-8') ?></strong>
+                                    <span class="details-meta-sub"><?= htmlspecialchars($location, ENT_QUOTES, 'UTF-8') ?></span>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="details-copy-address-btn"
+                                    data-copy-address="<?= htmlspecialchars($location, ENT_QUOTES, 'UTF-8') ?>"
+                                >
+                                    KOPIUJ ADRES
+                                </button>
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <div class="details-slots-box">
+                        <div class="details-slots-header">
+                            <span>Zapełnienie składu</span>
+                            <strong><?= $slotsFilled ?> / <?= $slotsTotal ?> graczy (<?= $fillPercent ?>%)</strong>
+                        </div>
+                        <div
+                            class="details-progress-track"
+                            role="progressbar"
+                            aria-valuenow="<?= $fillPercent ?>"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-label="Zapełnienie składu"
+                        >
+                            <div class="details-progress-fill" style="width: <?= $fillPercent ?>%;"></div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Karta opisu i sprzętu -->
+                <section class="details-info-card" aria-labelledby="details-info-heading">
+                    <h3 id="details-info-heading" class="details-section-title">
+                        <span aria-hidden="true">📝</span>
+                        <span>OPIS I WYMAGANIA</span>
+                    </h3>
+                    <p class="details-description"><?= htmlspecialchars($description, ENT_QUOTES, 'UTF-8') ?></p>
+
+                    <?php if ($equipment !== ''): ?>
+                        <div class="details-equipment-box">
+                            <strong class="details-equipment-label">
+                                <span aria-hidden="true">🎒</span>
+                                <span>Sprzęt i obuwie:</span>
+                            </strong>
+                            <p class="details-equipment-text"><?= htmlspecialchars($equipment, ENT_QUOTES, 'UTF-8') ?></p>
+                        </div>
+                    <?php endif; ?>
+                </section>
+
+                <!-- Lista zapisanych uczestników -->
+                <section class="details-participants-card" aria-labelledby="details-participants-heading">
+                    <header class="details-participants-header">
+                        <h3 id="details-participants-heading" class="details-section-title">
+                            <span aria-hidden="true">👥</span>
+                            <span>ZAPISANY SKŁAD (<?= $slotsFilled ?>/<?= $slotsTotal ?>)</span>
+                        </h3>
+                        <?php if ($missingPlayers > 0): ?>
+                            <span class="details-open-slots-tag">+<?= $missingPlayers ?> wolne</span>
+                        <?php endif; ?>
+                    </header>
+
+                    <ul class="details-participants-list">
+                        <?php foreach ($participants as $index => $participant): ?>
+                            <li class="details-participant-chip">
+                                <span class="participant-index"><?= $index + 1 ?>.</span>
+                                <span><?= htmlspecialchars((string) $participant, ENT_QUOTES, 'UTF-8') ?></span>
+                            </li>
+                        <?php endforeach; ?>
+
+                        <?php for ($slot = 0; $slot < $missingPlayers; $slot++): ?>
+                            <li class="details-participant-chip is-open">
+                                <span class="participant-index">+</span>
+                                <span>Wolne miejsce</span>
+                            </li>
+                        <?php endfor; ?>
+                    </ul>
+                </section>
+            </div>
+
+            <!-- Prawa kolumna: Organizator + Akcja dołączenia -->
+            <aside class="details-side-column">
+                <section class="details-organizer-card" aria-labelledby="details-organizer-heading">
+                    <h3 id="details-organizer-heading" class="details-side-overline">ORGANIZATOR ZBIÓRKI</h3>
+                    <div class="details-organizer-row">
+                        <span class="details-organizer-initials" aria-hidden="true">
+                            <?= htmlspecialchars((string) ($organizer['initials'] ?? 'OR'), ENT_QUOTES, 'UTF-8') ?>
+                        </span>
+                        <div>
+                            <strong class="details-organizer-name">
+                                <?= htmlspecialchars((string) ($organizer['nickname'] ?? 'Organizator'), ENT_QUOTES, 'UTF-8') ?>
+                            </strong>
+                            <span class="details-organizer-rank">
+                                <?= htmlspecialchars((string) ($organizer['rank'] ?? 'Animator Rejonu'), ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="details-action-card" aria-labelledby="details-action-heading">
+                    <h3 id="details-action-heading" class="details-side-overline">TWÓJ UDZIAŁ</h3>
+
+                    <?php if ($isJoined): ?>
+                        <p class="details-action-status is-joined">
+                            <span aria-hidden="true">✔</span>
+                            <span>Jesteś zapisany na tę ustawkę!</span>
+                        </p>
+                        <a href="/locker-room" class="details-locker-link">
+                            <span aria-hidden="true">👕</span>
+                            <span>OTWÓRZ SZATNIĘ I SKŁADKI</span>
+                        </a>
+                        <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form">
+                            <input type="hidden" name="action" value="leave">
+                            <button type="submit" class="details-leave-btn">Wypisz się ze składu</button>
+                        </form>
+                    <?php else: ?>
+                        <p class="details-action-status">
+                            Wolne miejsca: <strong><?= $missingPlayers ?></strong> • Kliknij, aby zająć slot w zbiórce.
+                        </p>
+                        <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form">
+                            <input type="hidden" name="action" value="join">
+                            <button type="submit" class="details-join-btn">
+                                <span aria-hidden="true">⚡</span>
+                                <span>DOŁĄCZ DO SKŁADU</span>
+                            </button>
+                        </form>
+                        <a href="/locker-room" class="details-locker-link is-secondary">
+                            <span aria-hidden="true">👕</span>
+                            <span>PODGLĄD SZATNI</span>
+                        </a>
+                    <?php endif; ?>
+                </section>
+            </aside>
+        </div>
     </main>
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
