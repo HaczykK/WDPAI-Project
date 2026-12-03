@@ -3,62 +3,81 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Szczegóły gry')) ?></title>
+    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Szczegóły gry'), ENT_QUOTES, 'UTF-8') ?></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var saved = localStorage.getItem('theme');
+            var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
 </head>
-<body>
-    <header>
-        <h1>DoGrywka</h1>
-        <p>Szczegóły ustawki sportowej</p>
+<body class="game-details-body">
+    <?php
+        $gameData = $game ?? [];
+        $gameId = (int) ($gameData['id'] ?? 1);
+        $title = (string) ($gameData['title'] ?? 'Ustawka sportowa');
+        $sport = (string) ($gameData['sport'] ?? 'Piłka nożna');
+        $location = (string) ($gameData['location'] ?? 'Orlik');
+        $date = (string) ($gameData['date'] ?? '2026-11-10');
+        $time = (string) ($gameData['time'] ?? '18:00');
+        $missingPlayers = (int) ($gameData['missingPlayers'] ?? 0);
+        $description = (string) ($gameData['description'] ?? 'Brak opisu.');
+    ?>
+
+    <header class="app-header game-details-header">
+        <div class="header-top">
+            <div class="header-brand">
+                <h1>DOGRYWKA</h1>
+                <span class="header-subtitle">SZCZEGÓŁY USTAWKI #<?= $gameId ?></span>
+            </div>
+            <div class="header-actions">
+                <a href="/home" class="details-back-btn" aria-label="Wróć do bazy">
+                    <span aria-hidden="true">←</span>
+                    <span>Wróć do bazy</span>
+                </a>
+            </div>
+        </div>
     </header>
 
-    <main>
-        <article>
+    <main class="game-details-layout">
+        <article class="details-main-card">
             <header>
-                <h2><?= htmlspecialchars((string) $gameTitle) ?></h2>
-                <p>ID ustawki: <?= htmlspecialchars((string) ($id ?? $gameId)) ?></p>
+                <span><?= htmlspecialchars($sport, ENT_QUOTES, 'UTF-8') ?></span>
+                <h2><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></h2>
+                <p>ID ustawki: #<?= $gameId ?></p>
             </header>
 
             <section>
                 <h3>Szczegóły wydarzenia</h3>
                 <dl>
-                    <dt>Dyscyplina:</dt>
-                    <dd><?= htmlspecialchars((string) ($sport ?? 'Piłka nożna')) ?></dd>
-
                     <dt>Lokalizacja:</dt>
-                    <dd><?= htmlspecialchars((string) ($location ?? 'Orlik')) ?></dd>
+                    <dd><?= htmlspecialchars($location, ENT_QUOTES, 'UTF-8') ?></dd>
 
                     <dt>Data i godzina:</dt>
                     <dd>
-                        <time datetime="<?= htmlspecialchars((string) (($date ?? '2026-11-15') . ' ' . ($time ?? '18:00'))) ?>">
-                            <?= htmlspecialchars((string) ($date ?? '2026-11-15')) ?>, godz. <?= htmlspecialchars((string) ($time ?? '18:00')) ?>
+                        <time datetime="<?= htmlspecialchars($date . 'T' . $time, ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars($date, ENT_QUOTES, 'UTF-8') ?>, godz. <?= htmlspecialchars($time, ENT_QUOTES, 'UTF-8') ?>
                         </time>
                     </dd>
 
                     <dt>Brakujący gracze:</dt>
-                    <dd><?= htmlspecialchars((string) $missingPlayers) ?></dd>
+                    <dd><?= $missingPlayers ?></dd>
                 </dl>
             </section>
 
             <section>
                 <h3>Opis</h3>
-                <p><?= htmlspecialchars((string) ($description ?? 'Brak opisu.')) ?></p>
+                <p><?= htmlspecialchars($description, ENT_QUOTES, 'UTF-8') ?></p>
             </section>
         </article>
     </main>
 
-    <nav>
-        <h2>Nawigacja główna</h2>
-        <ul>
-            <li><a href="/">Baza</a></li>
-            <li><a href="/rejon">Rejon</a></li>
-            <li><a href="/game-create">Plus / Dodaj</a></li>
-            <li><a href="/szatnia">Szatnia</a></li>
-            <li><a href="/profile">Profil</a></li>
-        </ul>
-    </nav>
-
-    <footer>
-        <p>&copy; <?= date('Y') ?> DoGrywka</p>
-    </footer>
+    <?php require __DIR__ . '/components/nav.html.php'; ?>
+    <script src="/js/theme.js" defer></script>
 </body>
 </html>
