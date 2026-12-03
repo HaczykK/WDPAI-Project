@@ -11,19 +11,93 @@ final class GameController extends AppController
         $games = $this->getMockGames();
 
         if (!isset($games[$id])) {
-            http_response_code(404);
-            $this->render('not-found', [
-                'pageTitle' => 'DoGrywka - Nie znaleziono ustawki',
-            ]);
+            $this->renderNotFound();
+            return;
+        }
+
+        $this->renderGameDetails($games[$id]);
+    }
+
+    public function join(int $id): void
+    {
+        $games = $this->getMockGames();
+
+        if (!isset($games[$id])) {
+            $this->renderNotFound();
             return;
         }
 
         $game = $games[$id];
+        $action = trim((string) ($_POST['action'] ?? 'join'));
 
+        if ($action === 'join') {
+            if (!empty($game['isJoined'])) {
+                $this->renderGameDetails($game, errorMessage: 'Jesteś już zapisany na tę ustawkę.');
+                return;
+            }
+
+            if ((int) ($game['missingPlayers'] ?? 0) <= 0) {
+                $this->renderGameDetails($game, errorMessage: 'Brak wolnych miejsc w głównym składzie.');
+                return;
+            }
+
+            // TODO: zapis uczestnika do PostgreSQL w etapie bazy danych
+            $game['isJoined'] = true;
+            $game['slotsFilled'] = (int) $game['slotsFilled'] + 1;
+            $game['missingPlayers'] = max(0, (int) $game['missingPlayers'] - 1);
+            $game['participants'][] = 'Kamil_10';
+
+            $this->renderGameDetails(
+                $game,
+                actionMessage: 'Dołączono do składu! Trwały zapis w bazie podepniemy w kolejnym etapie.',
+            );
+            return;
+        }
+
+        if ($action === 'leave') {
+            if (empty($game['isJoined'])) {
+                $this->renderGameDetails($game, errorMessage: 'Nie jesteś jeszcze zapisany na tę ustawkę.');
+                return;
+            }
+
+            // TODO: usunięcie uczestnika z PostgreSQL w etapie bazy danych
+            $game['isJoined'] = false;
+            $game['slotsFilled'] = max(0, (int) $game['slotsFilled'] - 1);
+            $game['missingPlayers'] = (int) $game['missingPlayers'] + 1;
+            $game['participants'] = array_values(array_filter(
+                $game['participants'] ?? [],
+                static fn (string $name): bool => $name !== 'Kamil_10',
+            ));
+
+            $this->renderGameDetails(
+                $game,
+                actionMessage: 'Wypisano ze składu tej ustawki. Zmianę w bazie podepniemy w kolejnym etapie.',
+            );
+            return;
+        }
+
+        $this->renderGameDetails($game, errorMessage: 'Nieznana akcja formularza.');
+    }
+
+    private function renderGameDetails(
+        array $game,
+        ?string $actionMessage = null,
+        ?string $errorMessage = null,
+    ): void {
         $this->render('game-details', [
             'pageTitle' => 'DoGrywka - ' . $game['title'],
             'activeNav' => 'home',
             'game' => $game,
+            'actionMessage' => $actionMessage,
+            'errorMessage' => $errorMessage,
+        ]);
+    }
+
+    private function renderNotFound(): void
+    {
+        http_response_code(404);
+        $this->render('not-found', [
+            'pageTitle' => 'DoGrywka - Nie znaleziono ustawki',
         ]);
     }
 
