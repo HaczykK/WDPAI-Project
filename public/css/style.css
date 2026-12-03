@@ -4404,3 +4404,271 @@ body.auth-body {
     border-radius: var(--border-radius-full);
     transition: width 0.35s ease;
 }
+
+/* ==========================================================================
+   Widok Szczegółów Ustawki (/game/{id}) - Mobile-First cz. 2 (Opis, Skład, Akcje)
+   ========================================================================== */
+.details-info-card,
+.details-participants-card,
+.details-organizer-card,
+.details-action-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    box-shadow: 0 4px 16px var(--color-shadow);
+}
+
+.details-section-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 0.98rem;
+    letter-spacing: 0.8px;
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.details-description {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    color: var(--color-text-muted);
+}
+
+.details-equipment-box {
+    margin-top: 4px;
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--border-radius-sm);
+    padding: var(--space-2) var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.details-equipment-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--color-text);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.details-equipment-text {
+    margin: 0;
+    font-size: 0.74rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+}
+
+/* Zapisany skład */
+.details-participants-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.details-open-slots-tag {
+    font-size: 0.64rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--color-accent);
+    background-color: var(--color-accent-muted);
+    border: 1px solid var(--color-accent);
+    padding: 2px 8px;
+    border-radius: var(--border-radius-full);
+    white-space: nowrap;
+}
+
+.details-participants-list {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.details-participant-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-full);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text);
+}
+
+.participant-index {
+    font-size: 0.66rem;
+    font-weight: 900;
+    color: var(--color-text-muted);
+}
+
+.details-participant-chip.is-open {
+    border-style: dashed;
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+    background-color: var(--color-accent-muted);
+}
+
+.details-participant-chip.is-open .participant-index {
+    color: var(--color-accent);
+}
+
+/* Karta organizatora i panel akcji */
+.details-side-overline {
+    margin: 0;
+    font-size: 0.64rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.details-organizer-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.details-organizer-initials {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    border-radius: var(--border-radius-sm);
+    background-color: rgba(255, 42, 95, 0.14);
+    border: 1px solid var(--color-primary);
+    color: var(--color-primary);
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.details-organizer-name {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: var(--color-text);
+}
+
+.details-organizer-rank {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--color-accent);
+    font-weight: 700;
+}
+
+.details-action-status {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+    line-height: 1.4;
+}
+
+.details-action-status.is-joined {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 800;
+    color: #10b981;
+}
+
+.details-join-form {
+    display: flex;
+    flex-direction: column;
+}
+
+.details-join-btn {
+    width: 100%;
+    min-height: 46px;
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+    border: none;
+    border-radius: var(--border-radius);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    letter-spacing: 1.2px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    box-shadow: 0 4px 16px var(--color-primary-glow);
+    transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.details-join-btn:hover {
+    background-color: var(--color-primary-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px var(--color-primary-glow);
+}
+
+.details-locker-link {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px var(--space-3);
+    background-color: var(--color-accent);
+    color: #031525;
+    border-radius: var(--border-radius);
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    letter-spacing: 0.8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.details-locker-link:hover {
+    opacity: 0.92;
+    transform: translateY(-1px);
+}
+
+.details-locker-link.is-secondary {
+    background-color: var(--color-surface-card);
+    color: var(--color-text);
+    border: 1px solid var(--color-border-card);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 900;
+}
+
+.details-locker-link.is-secondary:hover {
+    background-color: var(--color-surface-hover);
+    border-color: var(--color-accent);
+}
+
+.details-leave-btn {
+    width: 100%;
+    padding: 8px var(--space-2);
+    background-color: transparent;
+    border: 1px solid rgba(255, 42, 95, 0.35);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-primary);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.details-leave-btn:hover {
+    background-color: rgba(255, 42, 95, 0.08);
+    border-color: var(--color-primary);
+}
