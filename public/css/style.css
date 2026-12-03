@@ -4672,3 +4672,55 @@ body.auth-body {
     background-color: rgba(255, 42, 95, 0.08);
     border-color: var(--color-primary);
 }
+
+/* ==========================================================================
+   Widok Szczegółów Ustawki (/game/{id}) - Wariant Tablet / Desktop
+   ========================================================================== */
+@media (min-width: 768px) {
+    .game-details-header {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) 0;
+    }
+
+    .game-details-header .header-brand h1 {
+        display: none;
+    }
+
+    .game-details-header .details-subtitle {
+        font-size: 0.78rem;
+        letter-spacing: 1.2px;
+    }
+
+    .game-details-layout {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) var(--space-5);
+    }
+
+    .details-hero-card,
+    .details-info-card,
+    .details-participants-card {
+        padding: var(--space-4);
+    }
+
+    .details-title {
+        font-size: 1.75rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    .details-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.9fr);
+        gap: var(--space-4);
+        align-items: start;
+    }
+
+    .details-side-column {
+        position: sticky;
+        top: var(--space-4);
+    }
+}
