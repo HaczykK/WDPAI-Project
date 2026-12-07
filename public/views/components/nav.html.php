@@ -9,7 +9,7 @@
             </a>
         </li>
         <li class="mobile-nav-item">
-            <a href="/rejon" class="mobile-nav-link<?= $currentNav === 'rejon' ? ' active' : '' ?>"<?= $currentNav === 'rejon' ? ' aria-current="page"' : '' ?>>
+            <a href="/region" class="mobile-nav-link<?= $currentNav === 'region' ? ' active' : '' ?>"<?= $currentNav === 'region' ? ' aria-current="page"' : '' ?>>
                 <span class="nav-icon">🎯</span>
                 <span>Rejon</span>
             </a>
