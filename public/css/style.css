@@ -5600,3 +5600,146 @@ body.auth-body {
         height: 460px;
     }
 }
+
+/* ==========================================================================
+   Style Leaflet.js i własnych pinów na mapie (/region)
+   ========================================================================== */
+.region-map-canvas.leaflet-container {
+    display: block;
+    font-family: inherit;
+    background-color: var(--color-surface-card);
+}
+
+html[data-theme="dark"] .region-map-canvas .leaflet-tile-pane {
+    filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(94%) grayscale(28%);
+}
+
+.leaflet-custom-pin-wrapper {
+    background: transparent;
+    border: none;
+}
+
+.map-spot-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    background-color: var(--color-surface);
+    border: 2px solid var(--color-border-card);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-text);
+    font-size: 0.65rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px var(--color-shadow-lg);
+    transition: transform 0.15s ease;
+}
+
+.map-spot-pin:hover {
+    transform: translateY(-2px) scale(1.04);
+}
+
+.map-spot-pin.tone-primary {
+    background-color: var(--color-primary);
+    border-color: var(--color-surface);
+    color: var(--color-text-on-primary);
+}
+
+.map-spot-pin.tone-accent {
+    background-color: var(--color-accent);
+    border-color: var(--color-surface);
+    color: #031525;
+}
+
+.map-spot-pin.tone-success {
+    background-color: #10b981;
+    border-color: var(--color-surface);
+    color: #052e16;
+}
+
+.map-pin-slots {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background-color: rgba(0, 0, 0, 0.25);
+    font-size: 0.6rem;
+}
+
+.map-user-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--border-radius-full);
+    color: var(--color-text);
+    font-size: 0.6rem;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    box-shadow: 0 2px 10px var(--color-shadow);
+}
+
+.user-pin-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--color-accent);
+    box-shadow: 0 0 8px var(--color-accent);
+}
+
+/* Popupy i kontrolki Leaflet dopasowane do Dark/Light mode */
+.region-map-canvas .leaflet-popup-content-wrapper,
+.region-map-canvas .leaflet-popup-tip {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    box-shadow: 0 6px 20px var(--color-shadow-lg);
+}
+
+.map-spot-popup {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 170px;
+}
+
+.map-spot-popup .popup-title {
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    color: var(--color-text);
+}
+
+.map-spot-popup .popup-meta {
+    margin: 0;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+}
+
+.map-spot-popup .popup-link {
+    margin-top: 4px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--color-primary);
+}
+
+.region-map-canvas .leaflet-control-zoom a {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    border-color: var(--color-border);
+}
+
+.region-map-canvas .leaflet-control-zoom a:hover {
+    background-color: var(--color-surface-hover);
+}
+
+.region-map-canvas .leaflet-control-attribution {
+    background-color: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: 0.6rem;
+}
+
+.region-map-canvas .leaflet-control-attribution a {
+    color: var(--color-accent);
+}

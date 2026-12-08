@@ -14,6 +14,7 @@
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
 </head>
 <body class="region-body">
@@ -24,9 +25,9 @@
 
         $meta = $regionMeta ?? [];
         $sector = (string) ($meta['sector'] ?? 'Rejon 04');
-        $city = (string) ($meta['city'] ?? 'Warszawa, Praga-Północ');
-        $centerLat = (float) ($meta['centerLat'] ?? 52.2555);
-        $centerLng = (float) ($meta['centerLng'] ?? 21.0365);
+        $city = (string) ($meta['city'] ?? 'Kraków, Krowodrza / Błonia');
+        $centerLat = (float) ($meta['centerLat'] ?? 50.0647);
+        $centerLng = (float) ($meta['centerLng'] ?? 19.9165);
         $lighting = (string) ($meta['lighting'] ?? 'Włączone (do 22:30)');
         $moderator = (string) ($meta['moderator'] ?? 'Młody_Koks (On-Duty)');
         $totalSpotsCount = (int) ($meta['totalSpotsCount'] ?? 0);
@@ -302,6 +303,8 @@
     </main>
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
     <script src="/js/theme.js" defer></script>
+    <script src="/js/region-map.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/region-map.js') ?>" defer></script>
 </body>
 </html>
