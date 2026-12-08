@@ -5436,3 +5436,167 @@ body.auth-body {
     font-size: 0.82rem;
     color: var(--color-text-muted);
 }
+
+/* ==========================================================================
+   Widok Rejonu (/region) - Wariant Tablet / Desktop
+   ========================================================================== */
+@media (min-width: 768px) {
+    .region-top-header {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) 0;
+    }
+
+    .region-top-header .header-brand {
+        display: none;
+    }
+
+    .region-top-header .header-top {
+        justify-content: flex-end;
+    }
+
+    .region-layout {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) var(--space-5);
+        gap: var(--space-4);
+    }
+
+    .region-live-counters {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        flex-shrink: 0;
+    }
+
+    .region-counter-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        color: var(--color-text);
+        white-space: nowrap;
+    }
+
+    .region-counter-pill.is-primary .counter-dot {
+        color: var(--color-primary);
+    }
+
+    .region-counter-pill.is-accent {
+        border-color: var(--color-accent);
+        background-color: var(--color-accent-muted);
+        color: var(--color-accent);
+    }
+
+    .region-map-canvas {
+        height: 360px;
+    }
+
+    /* Kafelki oświetlenia i moderatora pod mapą */
+    .region-info-tiles {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-2);
+    }
+
+    .region-status-tile {
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        padding: var(--space-2) var(--space-3);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        box-shadow: 0 4px 12px var(--color-shadow);
+    }
+
+    .region-tile-label {
+        font-size: 0.6rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+    }
+
+    .region-tile-value {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        letter-spacing: 0.5px;
+    }
+
+    .region-tile-value.is-primary {
+        color: var(--color-primary);
+    }
+
+    .region-tile-value.is-accent {
+        color: var(--color-accent);
+    }
+
+    /* Baner boiska na karcie Spot Dnia */
+    .featured-pitch-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        height: 96px;
+        padding: var(--space-2) var(--space-3);
+        margin: 4px 0;
+        border-radius: var(--border-radius);
+        border: 1px solid var(--color-border-card);
+        background:
+            radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.22), transparent 65%),
+            linear-gradient(135deg, var(--color-surface-card), var(--color-surface-hover));
+        position: relative;
+        overflow: hidden;
+    }
+
+    .banner-lights-badge,
+    .banner-time-badge {
+        font-size: 0.62rem;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        padding: 4px 9px;
+        border-radius: var(--border-radius-sm);
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        color: var(--color-text);
+    }
+
+    .banner-lights-badge {
+        color: #10b981;
+        border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .banner-sport-icon {
+        font-size: 2.3rem;
+        filter: drop-shadow(0 4px 12px var(--color-shadow));
+    }
+}
+
+@media (min-width: 1024px) {
+    .region-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.95fr);
+        gap: var(--space-4);
+        align-items: start;
+    }
+
+    .region-map-column {
+        position: sticky;
+        top: var(--space-4);
+    }
+
+    .region-map-canvas {
+        height: 460px;
+    }
+}
