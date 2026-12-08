@@ -306,5 +306,6 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
     <script src="/js/theme.js" defer></script>
     <script src="/js/region-map.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/region-map.js') ?>" defer></script>
+    <script src="/js/region-filters.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/region-filters.js') ?>" defer></script>
 </body>
 </html>
