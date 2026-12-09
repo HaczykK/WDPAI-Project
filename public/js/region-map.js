@@ -63,6 +63,33 @@
         }
     }
 
+    function formatDistance(meters) {
+        if (meters < 1000) {
+            return Math.max(10, Math.round(meters / 10) * 10) + ' m';
+        }
+        return (meters / 1000).toFixed(1) + ' km';
+    }
+
+    function updateSpotDistances(map, spots, originLatLng) {
+        spots.forEach(function (spot) {
+            if (typeof spot.lat !== 'number' || typeof spot.lng !== 'number') {
+                return;
+            }
+
+            const meters = map.distance(originLatLng, [spot.lat, spot.lng]);
+            const formatted = formatDistance(meters);
+            const card = document.querySelector('[data-spot-card][data-spot-id="' + String(spot.id) + '"]');
+            if (!card) {
+                return;
+            }
+
+            const distEl = card.querySelector('.spot-distance-pill, .featured-distance span:last-child');
+            if (distEl) {
+                distEl.textContent = formatted;
+            }
+        });
+    }
+
     function initRegionMap() {
         const mapEl = document.getElementById('region-map');
         if (!mapEl || typeof window.L === 'undefined') {
@@ -93,6 +120,8 @@
             attribution: '&copy; OpenStreetMap',
         }).addTo(map);
 
+        let currentOrigin = [centerLat, centerLng];
+
         // Znacznik pozycji użytkownika / centrum rejonu
         const userIcon = window.L.divIcon({
             className: 'leaflet-custom-pin-wrapper',
@@ -100,7 +129,7 @@
             iconSize: [90, 28],
             iconAnchor: [45, 14],
         });
-        window.L.marker([centerLat, centerLng], { icon: userIcon, interactive: false }).addTo(map);
+        const userMarker = window.L.marker(currentOrigin, { icon: userIcon, interactive: false }).addTo(map);
 
         const markersLayer = window.L.layerGroup().addTo(map);
         const markersById = new Map();
@@ -127,11 +156,30 @@
             markersById.set(String(spot.id), marker);
         });
 
-        // Przycisk centrowania mapy
+        // Przycisk centrowania mapy i pobrania lokalizacji z przeglądarki
         const centerBtn = document.querySelector('[data-center-map]');
         if (centerBtn) {
             centerBtn.addEventListener('click', function () {
-                map.setView([centerLat, centerLng], 15, { animate: true });
+                if (!navigator.geolocation) {
+                    map.setView(currentOrigin, 15, { animate: true });
+                    return;
+                }
+
+                centerBtn.setAttribute('aria-busy', 'true');
+                navigator.geolocation.getCurrentPosition(
+                    function (position) {
+                        currentOrigin = [position.coords.latitude, position.coords.longitude];
+                        userMarker.setLatLng(currentOrigin);
+                        map.setView(currentOrigin, 15, { animate: true });
+                        updateSpotDistances(map, spots, currentOrigin);
+                        centerBtn.removeAttribute('aria-busy');
+                    },
+                    function () {
+                        map.setView(currentOrigin, 15, { animate: true });
+                        centerBtn.removeAttribute('aria-busy');
+                    },
+                    { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+                );
             });
         }
 
