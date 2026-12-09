@@ -3,111 +3,66 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Stwórz ustawkę')) ?></title>
+    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Stwórz ustawkę'), ENT_QUOTES, 'UTF-8') ?></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            var saved = localStorage.getItem('theme');
+            var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
 </head>
-<body>
-    <header>
-        <h1>DoGrywka</h1>
-        <p>Stwórz nową ustawkę i zbierz brakujący skład</p>
+<body class="game-create-body">
+    <?php
+        $playerData = $player ?? [];
+        $nickname = (string) ($playerData['nickname'] ?? 'Kapi');
+        $level = (int) ($playerData['level'] ?? 7);
+        $data = $formData ?? [];
+    ?>
+
+    <header class="app-header create-top-header">
+        <div class="header-top create-header-top">
+            <div class="create-mobile-bar">
+                <a href="/home" class="create-back-btn" aria-label="Wróć do bazy" title="Wróć">
+                    <span aria-hidden="true">←</span>
+                </a>
+                <span class="create-mobile-bar-title">DODAJ USTAWKĘ</span>
+            </div>
+
+            <div class="header-actions create-header-actions">
+                <a href="/home" class="create-close-btn" aria-label="Zamknij kreator" title="Anuluj">
+                    <span aria-hidden="true">✕</span>
+                </a>
+                <button type="button" class="header-btn create-desktop-only" aria-label="Powiadomienia">
+                    <span class="dot-badge"></span>
+                    <span>🔔</span>
+                </button>
+                <a href="/settings" class="header-btn create-desktop-only" aria-label="Ustawienia" title="Ustawienia">
+                    <span>⚙️</span>
+                </a>
+                <a href="/profile" class="header-user-pill" aria-label="Twój profil">
+                    <div class="header-user-meta">
+                        <strong class="header-user-name"><?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?></strong>
+                        <span class="header-user-level">POZIOM <?= $level ?></span>
+                    </div>
+                    <span class="header-user-avatar" aria-hidden="true">👤</span>
+                </a>
+            </div>
+        </div>
     </header>
 
-    <main>
-        <section>
-            <h2>Formularz nowej ustawki</h2>
-            <form method="POST" action="/game-create">
-                <fieldset>
-                    <legend>Dyscyplina i nazwa meczu</legend>
-
-                    <p>
-                        <label for="game-title">Tytuł spotkania:</label>
-                        <input type="text" id="game-title" name="title" placeholder="np. Szybka piłka nożna 6v6 na Orliku" required>
-                    </p>
-
-                    <p>
-                        <label for="sport-select">Wybierz dyscyplinę:</label>
-                        <select id="sport-select" name="sport" required>
-                            <option value="">-- Wybierz z listy --</option>
-                            <option value="football">Piłka nożna</option>
-                            <option value="basketball">Koszykówka</option>
-                            <option value="volleyball">Siatkówka</option>
-                            <option value="tennis">Tenis ziemny</option>
-                            <option value="handball">Piłka ręczna</option>
-                            <option value="running">Bieganie / Lekkoatletyka</option>
-                        </select>
-                    </p>
-                </fieldset>
-
-                <fieldset>
-                    <legend>Miejscówka i czas</legend>
-
-                    <p>
-                        <label for="pitch-location">Miejscówka (obiekt lub adres):</label>
-                        <input type="text" id="pitch-location" name="location" placeholder="np. Orlik przy ul. Reymonta 22" required>
-                    </p>
-
-                    <p>
-                        <label for="game-time">Termin i godzina rozpoczęcia:</label>
-                        <input type="datetime-local" id="game-time" name="datetime" required>
-                    </p>
-                </fieldset>
-
-                <fieldset>
-                    <legend>Limit składu i zrzutka na obiekt</legend>
-
-                    <p>
-                        <label for="players-limit">Limit składu (łączna liczba graczy):</label>
-                        <input type="number" id="players-limit" name="players_limit" min="2" max="40" value="12" required>
-                    </p>
-
-                    <p>
-                        <label for="missing-players">Ilu graczy obecnie brakuje:</label>
-                        <input type="number" id="missing-players" name="missing_players" min="1" max="40" value="2" required>
-                    </p>
-
-                    <p>
-                        <label for="fee-amount">Zrzutka na obiekt (kwota w PLN od osoby, 0 jeśli darmowe):</label>
-                        <input type="number" id="fee-amount" name="cost_per_person" min="0" step="0.5" value="0" required>
-                    </p>
-
-                    <p>
-                        <label>
-                            <input type="checkbox" name="requires_deposit" value="1">
-                            Ustawka płatna (wymagana zrzutka BLIK na wynajem boiska/hali)
-                        </label>
-                    </p>
-                </fieldset>
-
-                <fieldset>
-                    <legend>Informacje uzupełniające</legend>
-
-                    <p>
-                        <label for="game-description">Opis, wymagania sprzętowe i poziom gry:</label>
-                        <textarea id="game-description" name="description" rows="5" cols="40" placeholder="np. Poziom średniozaawansowany, mamy piłkę i znaczniki, szukamy 2 osób do obrony..."></textarea>
-                    </p>
-                </fieldset>
-
-                <p>
-                    <button type="submit">Utwórz i opublikuj ustawkę</button>
-                    <button type="reset">Wyczyść formularz</button>
-                </p>
-            </form>
+    <main class="create-layout">
+        <section class="create-placeholder-card">
+            <h1>STWÓRZ NOWĄ USTAWKĘ</h1>
+            <p>Wybrana lokalizacja: <?= htmlspecialchars((string) ($data['location'] ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
         </section>
     </main>
 
-    <nav>
-        <h2>Nawigacja główna</h2>
-        <ul>
-            <li><a href="/">Baza</a></li>
-            <li><a href="/rejon">Rejon</a></li>
-            <li><a href="/game-create">Plus / Dodaj</a></li>
-            <li><a href="/szatnia">Szatnia</a></li>
-            <li><a href="/profile">Profil</a></li>
-        </ul>
-    </nav>
-
-    <footer>
-        <p>&copy; <?= date('Y') ?> DoGrywka</p>
-    </footer>
+    <?php require __DIR__ . '/components/nav.html.php'; ?>
+    <script src="/js/theme.js" defer></script>
 </body>
 </html>
-

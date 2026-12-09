@@ -6,6 +6,36 @@ namespace App\Controller;
 
 final class GameController extends AppController
 {
+    public function create(): void
+    {
+        $formData = $this->getDefaultCreateData();
+        $pitches = $this->getKnownPitches();
+
+        $pitchParam = isset($_GET['pitch']) && ctype_digit((string) $_GET['pitch'])
+            ? (int) $_GET['pitch']
+            : 0;
+
+        if ($pitchParam > 0 && isset($pitches[$pitchParam])) {
+            $pitch = $pitches[$pitchParam];
+            $formData['location'] = $pitch['location'];
+            $formData['sport'] = $pitch['sport'];
+            $formData['latitude'] = $pitch['lat'];
+            $formData['longitude'] = $pitch['lng'];
+        }
+
+        $this->render('game-create', [
+            'pageTitle' => 'DoGrywka - Stwórz ustawkę',
+            'activeNav' => 'game-create',
+            'player' => [
+                'nickname' => 'Kapi',
+                'level' => 7,
+                'blikPhone' => '504 123 987',
+            ],
+            'sports' => $this->getCreateSports(),
+            'formData' => $formData,
+        ]);
+    }
+
     public function show(int $id): void
     {
         $games = $this->getMockGames();
@@ -99,6 +129,47 @@ final class GameController extends AppController
         $this->render('not-found', [
             'pageTitle' => 'DoGrywka - Nie znaleziono ustawki',
         ]);
+    }
+
+    private function getDefaultCreateData(): array
+    {
+        return [
+            'visibility' => 'public',
+            'sport' => 'football',
+            'title' => '',
+            'location' => 'Orlik przy ul. Reymonta 22, Kraków',
+            'date' => date('Y-m-d', strtotime('+1 day')),
+            'time' => '18:30',
+            'duration' => 90,
+            'players_limit' => 10,
+            'total_cost' => 140,
+            'description' => '',
+            'latitude' => 50.0649,
+            'longitude' => 19.9135,
+        ];
+    }
+
+    private function getCreateSports(): array
+    {
+        return [
+            ['key' => 'football', 'name' => 'Piłka nożna', 'sub' => 'Orlik / Tarton', 'tag' => 'ORLIK', 'icon' => '⚽'],
+            ['key' => 'basketball', 'name' => 'Koszykówka', 'sub' => 'Streetball 3x3', 'tag' => '3x3', 'icon' => '🏀'],
+            ['key' => 'volleyball', 'name' => 'Siatkówka', 'sub' => 'Piach / Parkiet', 'tag' => 'HALA', 'icon' => '🏐'],
+            ['key' => 'boardgames', 'name' => 'Planszówki', 'sub' => 'RPG / Karcianki / Pub', 'tag' => 'STÓŁ', 'icon' => '🎲'],
+            ['key' => 'pingpong', 'name' => 'Ping-pong', 'sub' => 'Betonowy stół / Sala', 'tag' => 'PARK', 'icon' => '🏓'],
+            ['key' => 'running', 'name' => 'Bieganie / Sztafeta', 'sub' => 'Błonia / Park', 'tag' => 'REJON', 'icon' => '🏃'],
+        ];
+    }
+
+    private function getKnownPitches(): array
+    {
+        return [
+            1 => ['location' => 'Orlik przy ul. Reymonta 22, Kraków', 'sport' => 'football', 'lat' => 50.0649, 'lng' => 19.9135],
+            2 => ['location' => 'Park Jordana, Boisko B, Kraków', 'sport' => 'basketball', 'lat' => 50.0616, 'lng' => 19.9163],
+            3 => ['location' => 'Hala Błonia, al. 3 Maja 5, Kraków', 'sport' => 'volleyball', 'lat' => 50.0595, 'lng' => 19.9102],
+            4 => ['location' => 'Klubokawiarnia, ul. Czarnowiejska 42, Kraków', 'sport' => 'boardgames', 'lat' => 50.0668, 'lng' => 19.9205],
+            5 => ['location' => 'Świetlica, ul. Juliusza Lea 18, Kraków', 'sport' => 'football', 'lat' => 50.0695, 'lng' => 19.9175],
+        ];
     }
 
     private function getMockGames(): array

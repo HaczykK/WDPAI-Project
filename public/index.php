@@ -27,6 +27,7 @@ $routing->post('/locker-room', LockerRoomController::class, 'handleAction');
 $routing->get('/profile', ProfileController::class, 'show');
 $routing->get('/settings', SettingsController::class, 'show');
 $routing->post('/settings', SettingsController::class, 'update');
+$routing->get('/game-create', GameController::class, 'create');
 $routing->get('/game/{id}', GameController::class, 'show');
 $routing->post('/game/{id}/join', GameController::class, 'join');
 
