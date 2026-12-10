@@ -1,19 +1,25 @@
 # AGENTS.md
 
-Ten plik jest przewodnikiem dla agentow AI pracujacych w tym repozytorium. Przed wprowadzeniem zmian przeczytaj go razem z `README.md` i sprawdz aktualny stan kodu. Nie zakladaj, ze opisana funkcja istnieje, dopoki nie potwierdzisz tego w plikach projektu.
+Ten plik jest przewodnikiem dla agentow AI pracujacych w tym repozytorium. Przed wprowadzeniem zmian przeczytaj go razem z `readme.md` i sprawdz aktualny stan kodu. Nie zakladaj, ze opisana funkcja istnieje, dopoki nie potwierdzisz tego w plikach projektu.
 
 ## Cel projektu
 
-To edukacyjna aplikacja webowa „DoGrywka” (organizacja lokalnych ustawek sportowych i rekreacyjnych na osiedlach/orlikach) napisana w czystym PHP 8.3. Korzysta z lekkiej, samodzielnie zaimplementowanej architektury MVC, bez frameworka PHP. Aplikacja dziala w kontenerach Nginx, PHP-FPM i PostgreSQL uruchamianych przez Docker Compose.
+To edukacyjna aplikacja webowa „DoGrywka” (organizacja lokalnych ustawek sportowych, rezerwacji boisk/orlikow oraz zrzutek na obiekty) napisana w czystym PHP 8.3. Korzysta z lekkiej, samodzielnie zaimplementowanej architektury MVC, bez frameworka PHP. Aplikacja dziala w kontenerach Nginx, PHP-FPM i PostgreSQL uruchamianych przez Docker Compose.
 
-Aktualnie aplikacja obsluguje:
+Aktualnie aplikacja obsluguje nastepujace trasy (z mockowanymi danymi w kontrolerach oraz walidacja formularzy `POST` przed podpieciem bazy):
 
-- strone logowania pod `/login` (oraz glowny adres wejsciowy `/`),
-- strone glowna aplikacji (dashboard, vlepki, lista ustawek) pod `/home`,
-- szczegoly ustawki pod `/game/{id}`,
-- odpowiedz 404 dla nieznanych tras.
+- `/` oraz `/login` (`GET`, `POST`) – logowanie (`SecurityController::login`),
+- `/register` (`GET`, `POST`) – rejestracja (`SecurityController::register`),
+- `/home` (`GET`) – strona glowna / baza gracza z vlepkami i lista ustawek (`DefaultController::index`),
+- `/region` (`GET`) – wyszukiwarka spotow, filtry dyscyplin i interaktywna mapa Krakowa w OpenStreetMap/Leaflet z geolokalizacja (`RegionController::show`),
+- `/locker-room` (`GET`, `POST`) – szatnia aktywnych ustawek gracza (przelacznik gierek, zrzutka BLIK, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`),
+- `/profile` (`GET`) – profil gracza i Sciana Slaw z vlepkami (`ProfileController::show`),
+- `/settings` (`GET`, `POST`) – preferencje uzytkownika, suwak zasiegu i numer BLIK (`SettingsController::show`, `update`),
+- `/game-create` (`GET`, `POST`) – kreator nowej ustawki z auto-kalkulatorem zrzutki, mini-mapa Leaflet i geokodowaniem adresu Nominatim (`GameController::create`, `store`),
+- `/game/{id}` (`GET`) oraz `/game/{id}/join` (`POST`) – szczegoly ustawki, sklad i dolaczanie/wypisywanie (`GameController::show`, `join`),
+- odpowiedz `404` dla nieznanych tras i nieistniejacych ID gier (`DefaultController::notFound`).
 
-W katalogu `public/views/` przygotowane sa rowniez szablony kolejnych widokow (`home`, `game-create`, `profile`, `rejon`, `settings`), ktore oczekuja na podpiecie tras i logiki.
+Do usuniecia w ramach porzadkow pozostaje nieuzywany plik startowy `public/views/projects.html.php`.
 
 ## Stack technologiczny
 
@@ -21,9 +27,10 @@ W katalogu `public/views/` przygotowane sa rowniez szablony kolejnych widokow (`
 - Composer i autoloading PSR-4 (`App\` -> `src/`, `App\Controller\` -> `src/controllers/`)
 - Nginx jako serwer HTTP (reverse proxy i serwowanie plikow statycznych)
 - PHP-FPM (Alpine) do wykonywania kodu PHP
-- PostgreSQL 16 jako relacyjna baza danych (dostep przez PDO `pdo_pgsql`)
+- PostgreSQL 16 jako relacyjna baza danych (docelowo przez PDO `pdo_pgsql`)
 - Docker oraz Docker Compose (uslugi: `server`, `php`, `db`, `mailpit`, `pgadmin-wdpai`, `ollama`)
-- HTML5 i CSS3 bez frameworka frontendowego (wlasny design system, dark mode, mobile-first, zmienne CSS w `:root`, Flexbox, CSS Grid)
+- HTML5 i CSS3 bez frameworka UI (wlasny design system, dark/light mode, mobile-first, zmienne CSS w `:root` i `html[data-theme="dark"]`, Flexbox, CSS Grid)
+- Czysty JavaScript (ES6+) + lekka biblioteka **Leaflet.js (1.9.4)** z darmowymi kafelkami **OpenStreetMap** i geokodowaniem **Nominatim** wylacznie do obslugi map (`region-map.js`, `game-create-map.js`)
 
 ## Struktura katalogow
 
@@ -34,17 +41,17 @@ W katalogu `public/views/` przygotowane sa rowniez szablony kolejnych widokow (`
 │   ├── nginx/                 # obraz i konfiguracja Nginx (nginx.conf)
 │   └── php/                   # obraz PHP-FPM (rozszerzenia: pdo_pgsql, gd itp.)
 ├── public/                    # jedyny publicznie dostepny katalog (document root)
-│   ├── css/style.css          # globalne style i zmienne CSS
-│   ├── js/                    # skrypty frontendowe (czysty JS)
+│   ├── css/style.css          # globalne style, zmienne motywów i RWD
+│   ├── js/                    # skrypty frontendowe (theme.js, settings.js, locker-room.js, game-details.js, region-map.js, region-filters.js, game-create.js, game-create-map.js)
 │   ├── index.php              # front controller i definicje tras
-│   └── views/                 # szablony widokow (*.html.php) renderowane przez kontrolery
+│   └── views/                 # szablony widokow (*.html.php) oraz components/nav.html.php
 ├── src/
-│   ├── controllers/           # kontrolery aplikacji (AppController, DefaultController, GameController, SecurityController)
+│   ├── controllers/           # kontrolery (AppController, DefaultController, GameController, LockerRoomController, ProfileController, RegionController, SecurityController, SettingsController)
 │   └── Routing.php            # rejestracja i obsluga tras
 ├── .env                       # konfiguracja zmiennych srodowiskowych i portow
 ├── composer.json              # konfiguracja autoloadingu PSR-4
 ├── docker-compose.yaml        # definicje kontenerow i uslug
-└── README.md                  # dokumentacja projektu
+└── readme.md                  # dokumentacja projektu
 ```
 
 Nie umieszczaj logiki aplikacji ani danych wrazliwych w `public/`. Ten katalog jest document rootem Nginx i sluzy tylko jako punkt wejscia oraz miejsce na widoki i zasoby publiczne (CSS, JS, grafiki).
@@ -59,9 +66,9 @@ przegladarka
     -> public/index.php
     -> Routing
     -> Controller
-    -> Model / Repozytorium (gdy zostanie dodany dostep do bazy)
+    -> Model / Repozytorium (etap PostgreSQL)
     -> View
-    -> odpowiedz HTML
+    -> odpowiedz HTML (docelowo PRG po POST)
 ```
 
 ### Front Controller
@@ -71,8 +78,8 @@ przegladarka
 Nowe trasy dodawaj w tym pliku w postaci:
 
 ```php
-$routing->get('/game/create', GameController::class, 'create');
-$routing->post('/login', SecurityController::class, 'login');
+$routing->get('/game-create', GameController::class, 'create');
+$routing->post('/game-create', GameController::class, 'store');
 ```
 
 ### Router
@@ -89,23 +96,25 @@ Kontrolery znajduja sie w `src/controllers/`, uzywaja przestrzeni nazw `App\Cont
 
 - odebranie i walidacja danych wejsciowych,
 - wywolanie modelu lub serwisu / repozytorium,
-- przygotowanie danych dla widoku,
-- wybranie szablonu przez `$this->render('nazwa-widoku', $dane)`.
+- przygotowanie danych dla widoku (w tym `$activeNav` dla `nav.html.php`),
+- wybranie szablonu przez `$this->render('nazwa-widoku', $dane)` albo przekierowanie po poprawnym `POST`.
 
 Kontroler powinien byc cienki. Nie umieszczaj w nim zapytan SQL, HTML ani stylow CSS.
 
 ### Model
 
-Warstwa Modelu i repozytoriow bazodanowych nie jest jeszcze zaimplementowana w `src/` (dane w kontrolerach sa obecnie mockowane/statyczne). Nie udawaj, ze dane widoczne w widokach pochodza z bazy danych. Gdy funkcja wymaga trwalego przechowywania danych:
+Warstwa Modelu i repozytoriow bazodanowych nie jest jeszcze zaimplementowana w `src/` (dane w kontrolerach sa obecnie mockowane/statyczne dla Krakowa). Nie udawaj, ze dane widoczne w widokach pochodza z bazy danych. Gdy funkcja wymaga trwalego przechowywania danych:
 
-- korzystaj z bazy PostgreSQL przez PDO (`pdo_pgsql`),
-- wydziel dedykowane klasy modelu i repozytorium zamiast dodawac zapytania SQL do kontrolera.
+- korzystaj z bazy PostgreSQL przez PDO (`pdo_pgsql`) i dedykowany konektor `src/Database.php`,
+- wydziel dedykowane klasy modelu i repozytorium zamiast dodawac zapytania SQL do kontrolera,
+- zawsze stosuj prepared statements (ochrona przed SQL Injection).
 
 Dla nowych klas zgodnych z mapowaniem `App\` w Composerze preferuj katalogi i nazwy klas o zgodnej wielkosci liter, np.:
 
 ```text
+src/Database.php                   -> App\Database
 src/Model/Game.php                 -> App\Model\Game
-src/Repository/GameRepository.php   -> App\Repository\GameRepository
+src/Repository/GameRepository.php  -> App\Repository\GameRepository
 ```
 
 Po dodaniu lub przeniesieniu klas odswiez autoloader poleceniem `composer dump-autoload`.
@@ -114,7 +123,7 @@ Po dodaniu lub przeniesieniu klas odswiez autoloader poleceniem `composer dump-a
 
 Widoki znajduja sie w `public/views/` i maja nazwy `*.html.php`. `AppController::render()` przekazuje do nich dane jako zmienne przy uzyciu `extract(..., EXTR_SKIP)`.
 
-Widoki odpowiadaja za prezentacje. Dozwolone sa w nich proste instrukcje warunkowe i petle, ale nie logika biznesowa, dostep do bazy ani obsluga routingu.
+Widoki odpowiadaja za prezentacje. Dozwolone sa w nich proste instrukcje warunkowe i petle, ale nie logika biznesowa, dostep do bazy ani obsluga routingu. Pliki CSS i JS podpinaj z parametrem `filemtime(...)`, aby unikac problemow z cache przegladarki.
 
 Kazda wartosc pochodzaca od uzytkownika lub z bazy musi byc escapowana w kontekscie HTML:
 
@@ -125,34 +134,57 @@ Kazda wartosc pochodzaca od uzytkownika lub z bazy musi byc escapowana w konteks
 ## Konwencje implementacji
 
 - Zachowuj `declare(strict_types=1)` we wszystkich nowych plikach PHP.
-- Zakres domeny: aplikacja skupia sie wylacznie na organizacji ustawek, rezerwacjach boisk/orlikow, obecnosci i frekwencji. NIE zbieramy ani nie modelujemy danych z samego przebiegu meczu (liczba bramek, strzelcy, faule, kartki, asysty). Vlepki i odznaki nagradzaja wylacznie obecnosc, punktualnosc, organizacje i zbiorki (np. Staly Bywalec, Nocna Mara, Niezawodny Sklad, Animator Rejonu).
+- Zakres domeny: aplikacja skupia sie wylacznie na organizacji ustawek, rezerwacjach boisk/orlikow, zrzutkach na obiekty, obecnosci i frekwencji. NIE zbieramy ani nie modelujemy danych z samego przebiegu meczu (liczba bramek, strzelcy, faule, kartki, asysty). Vlepki i odznaki nagradzaja wylacznie obecnosc, punktualnosc, rozliczenia zrzutek i organizacje (np. Staly Bywalec, Czyste Konto za zrzutki, Ratownik Skladu, Gospodarz, Nocna Mara, Blokowy Klasyk).
+- Lokalizacja danych testowych: utrzymuj spojne przykladowe dane dla **Krakowa** (okolice ul. Reymonta, Parku Jordana, Blon, Krowodrzy).
 - Uzywaj deklaracji typow parametrow, zwracanych wartosci i wlasciwosci.
-- Nazwy klas zapisuj w `PascalCase`, metod i zmiennych w `camelCase`, a plikow widokow w `kebab-case` (`nazwa-widoku.html.php`).
-- Nazwy techniczne w kodzie zapisuj po angielsku; tekst interfejsu i domeny (vlepki, ustawki, rejon) po polsku.
-- Jeden kontroler powinien obslugiwac jeden spojny obszar aplikacji (np. `GameController`, `SecurityController`).
+- Nazwy klas zapisuj w `PascalCase`, metod i zmiennych w `camelCase`, a plikow widokow, JS i tras URL w `kebab-case` po angielsku (`locker-room.html.php`, `/locker-room`, `/region`).
+- Nazwy techniczne w kodzie zapisuj po angielsku; tekst interfejsu i domeny (vlepki, ustawki, rejon, szatnia) po polsku.
+- Jeden kontroler powinien obslugiwac jeden spojny obszar aplikacji (np. `GameController`, `SecurityController`, `LockerRoomController`).
 - Dane przekazuj do widoku jawnie w tablicy drugiego argumentu `render()`.
 - Nie tworz globalnego stanu i nie uzywaj `$_GET`, `$_POST`, `$_SESSION` ani `$_SERVER` poza warstwa wejscia/kontrolerem, jezeli dane mozna przekazac jako argument.
-- Nie dodawaj frameworka PHP (Laravel, Symfony) ani bibliotek frontendowych (Bootstrap, Tailwind, React, Vue) bez wyraznej potrzeby i zgody uzytkownika.
-- Style CSS organizuj w `public/css/style.css` z uzyciem zmiennych z `:root`, zasad Mobile-First oraz obowiazkowego stanu `:focus-visible`.
+- Nie dodawaj frameworka PHP (Laravel, Symfony) ani bibliotek UI (Bootstrap, Tailwind, React, Vue) bez wyraznej zgody uzytkownika. Do map uzywamy wylacznie istniejacego Leaflet.js + OpenStreetMap/Nominatim.
+- Style CSS organizuj w `public/css/style.css` z uzyciem zmiennych z `:root` i `html[data-theme="dark"]`, zasad Mobile-First oraz obowiazkowego stanu `:focus-visible`.
 - Sekrety umieszczaj w `.env`; nigdy nie commituj hasel, tokenow ani danych dostepowych.
 - Nie edytuj `vendor/` recznie.
-- Zachowuj zakres zadania i nie zmieniaj niezwiązanych plikow.
+- Zachowuj zakres zadania i nie zmieniaj niezwiazanych plikow.
 
-## Dodawanie nowej funkcji
+## Plan dalszych prac
 
-Typowy porzadek prac:
+Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leaflet/OSM oraz bazowa obsluga `GET`/`POST` z walidacja na mockowanych danych sa juz ukonczone. Kolejne etapy realizuj stopniowo, w **malych krokach pod osobne, atomowe commity** (uzytkownik sam testuje w przegladarce i wykonuje `git commit`):
 
-1. Dodaj trase w `public/index.php`.
-2. Dodaj albo rozszerz kontroler w `src/controllers/`.
-3. Dodaj model, repozytorium lub serwis w `src/`, jesli funkcja zawiera logike biznesowa albo dostep do danych PostgreSQL.
-4. Dodaj lub dostosuj widok w `public/views/` i przekaz do niego tylko potrzebne dane.
-5. Dodaj lub zmien style w `public/css/style.css`.
-6. Sprawdz poprawna trase, dane wejsciowe, HTML oraz zachowanie dla bledow i 404.
+1. **Drobne porzadki (opcjonalnie przed baza):**
+   - ostylowanie `public/views/not-found.html.php` pod design system i motyw Dark/Light,
+   - usuniecie nieuzywanego `public/views/projects.html.php`,
+   - ewentualne lekkie widoki dla linkow `/faq` oraz `/forgot-password`.
+2. **Baza danych PostgreSQL, schemat i polaczenie PDO:**
+   - zaprojektowanie schematu relacyjnego (`users`, `pitches`, `games`, `game_participants`, `stickers`, `user_stickers`),
+   - utworzenie `docker/db/init.sql` (schemat + dane startowe w Krakowie),
+   - dodanie klasy `src/Database.php` laczacej sie przez `pdo_pgsql` ze zmiennych `.env`.
+3. **Modele, Repozytoria (DAO), CRUD i wzorzec PRG:**
+   - modele w `src/Model/` (`User`, `Pitch`, `Game`, `Sticker`),
+   - repozytoria w `src/Repository/` (`UserRepository`, `PitchRepository`, `GameRepository`, `StickerRepository`),
+   - podpiecie realnych danych z bazy pod `/home`, `/region`, `/game/{id}`, `/game-create`, `/locker-room`, `/profile`, `/settings` oraz przekierowania PRG (`header('Location: ...')`) po akcjach `POST`.
+4. **Autentykacja, sesje i role:**
+   - rejestracja do bazy (`password_hash`), logowanie (`password_verify`), obsluga `$_SESSION`, trasa `/logout`,
+   - role uzytkownikow (np. gracz / organizator / moderator rejonu) i ochrona prywatnych tras przed niezalogowanymi.
+5. **Dynamiczna walidacja JS oraz `fetch` API (JSON):**
+   - walidacja formularzy po stronie klienta (`register`, `login`, `game-create`),
+   - endpointy JSON (np. `/api/games` pod mape w `/region`) i asynchroniczne operacje przez `fetch()`.
+6. **Bezpieczenstwo, uslugi dodatkowe i finalizacja:**
+   - tokeny CSRF w formularzach `POST`, prepared statements w PDO, `session_regenerate_id(true)` i bezpieczne flagi ciasteczek sesji,
+   - wysylka maila powitalnego przez Mailpit po rejestracji, upload avatara uzytkownika,
+   - koncowy audyt WCAG, eksport bazy i aktualizacja dokumentacji.
 
 ## Uruchamianie projektu
 
 ```bash
 docker compose up --build -d
+```
+
+Szybki start tylko pod Nginx + PHP (przed etapem bazy):
+
+```bash
+docker compose up -d server php
 ```
 
 Aplikacja jest domyslnie dostepna pod `http://localhost:8080`. Port mozna zmienic przez zmienna `APP_PORT` w `.env`.
@@ -193,8 +225,15 @@ W projekcie nie ma obecnie skonfigurowanego zestawu testow automatycznych ani na
 
 - Najpierw przeczytaj pliki bezposrednio zwiazane z zadaniem i potwierdz aktualna implementacje.
 - Przed edycja sprawdz `git status`; zachowaj zmiany uzytkownika i nie cofaj ich.
-- Wprowadzaj najmniejsza spojna zmiane realizujaca wymaganie.
+- **Tryb pracy krok po kroku (atomowe, bardzo drobne commity):**
+  - Przed rozpoczeciem wiekszego etapu najpierw zaproponuj liste malych, pojedynczych commitow i ustal kolejnosc z uzytkownikiem (bez edycji kodu w tym kroku).
+  - Realizuj **wylacznie jeden maly krok (pod jeden commit) naraz** — nigdy nie implementuj calego punktu z planu ani wielu klas/widokow w jednej odpowiedzi. Po kazdym kroku zatrzymaj sie, podaj instrukcje testu i gotowa propozycje `git commit`, czekajac na sygnal do przejscia dalej.
+  - Rozbijaj zadania maksymalnie drobno wedlug warstwy:
+    - **Widoki i UI:** osobno kontroler/HTML, CSS mobile, CSS desktop, JS, logika `POST`.
+    - **Baza danych:** osobno konektor `Database.php`, osobno tworzenie kolejnych tabel w `init.sql` (np. po 1–2 tabele), osobno dane startowe (seed).
+    - **Backend (Modele, Repozytoria, Auth):** maksymalnie jedna klasa modelu, jedno repozytorium (lub wydzielona metoda) albo podpiecie/akcja jednej trasy na commit (np. osobno `register`, `login`, `logout`, osobno ochrona tras, osobno podpiecie kazdego kolejnego widoku pod baze i PRG).
+    - **JS, API i uslugi:** osobno walidacja dla kazdego formularza, osobno pojedynczy endpoint JSON, osobno obsluga `fetch()`, osobno kazdy mechanizm bezpieczenstwa (CSRF, upload, Mailpit).
+- Realizuj kolejne etapy po kolei zgodnie z planem prac i nie wprowadzaj warstwy bazy danych bez wyraznej decyzji uzytkownika.
 - Utrzymuj rozdzial odpowiedzialnosci MVC.
-- Nie rozszerzaj zakresu zadania o refaktoryzacje, migracje lub nowe zaleznosci bez uzasadnienia.
 - Jesli wymaganie jest niejednoznaczne, wybierz rozwiazanie zgodne z istniejacymi wzorcami; pytaj tylko wtedy, gdy wybor istotnie zmieni zachowanie aplikacji.
-- Po zakonczeniu opisz zmienione pliki oraz wykonana weryfikacje.
+- Po zakonczeniu opisz zmienione pliki, kroki weryfikacji oraz propozycje commita.
