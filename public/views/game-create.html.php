@@ -14,6 +14,7 @@
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
 </head>
 <body class="game-create-body">
@@ -463,7 +464,9 @@
     </main>
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
     <script src="/js/theme.js" defer></script>
     <script src="/js/game-create.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/game-create.js') ?>" defer></script>
+    <script src="/js/game-create-map.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/game-create-map.js') ?>" defer></script>
 </body>
 </html>
