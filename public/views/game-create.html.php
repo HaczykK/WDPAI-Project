@@ -464,5 +464,6 @@
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
     <script src="/js/theme.js" defer></script>
+    <script src="/js/game-create.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/game-create.js') ?>" defer></script>
 </body>
 </html>
