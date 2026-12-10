@@ -6473,3 +6473,274 @@ html[data-theme="dark"] .create-minimap-canvas .leaflet-tile-pane {
     transform: translateY(-2px);
     box-shadow: 0 6px 22px var(--color-primary-glow);
 }
+
+/* ==========================================================================
+   Widok Tworzenia Ustawki (/game-create) - Wariant Tablet / Desktop
+   ========================================================================== */
+@media (min-width: 768px) {
+    .create-top-header {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) 0;
+    }
+
+    .create-mobile-bar,
+    .create-close-btn {
+        display: none;
+    }
+
+    .create-header-top {
+        justify-content: flex-end;
+    }
+
+    .create-desktop-only {
+        display: flex;
+    }
+
+    .create-layout {
+        margin-left: var(--sidebar-width);
+        margin-right: auto;
+        max-width: 1200px;
+        padding: var(--space-3) var(--space-4) var(--space-5);
+        gap: var(--space-4);
+    }
+
+    .create-intro-row {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: var(--space-4);
+    }
+
+    .create-main-title {
+        font-size: 2rem;
+    }
+
+    .create-organizer-chip {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 8px 14px;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        flex-shrink: 0;
+        box-shadow: 0 3px 12px var(--color-shadow);
+    }
+
+    .chip-overline {
+        font-size: 0.58rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+    }
+
+    .chip-value {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-display);
+        font-size: 0.86rem;
+        color: var(--color-text);
+    }
+
+    .create-step-card {
+        padding: var(--space-4);
+    }
+
+    .create-visibility-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--space-3);
+    }
+
+    .create-sports-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .create-location-row {
+        flex-direction: row;
+        align-items: stretch;
+    }
+
+    .create-input-with-icon {
+        flex: 1;
+    }
+
+    .create-datetime-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .create-datetime-grid .create-field-group:last-child {
+        grid-column: auto;
+    }
+
+    .create-minimap-canvas {
+        height: 220px;
+    }
+
+    .create-finance-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-3);
+        align-items: stretch;
+    }
+
+    /* Karta podsumowania (Szkic rozpisu) i Kodeks rejonu */
+    .create-summary-card {
+        position: relative;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border-card);
+        border-radius: var(--border-radius-lg);
+        padding: var(--space-4);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-3);
+        box-shadow: 0 8px 24px var(--color-shadow);
+    }
+
+    .summary-ribbon {
+        position: absolute;
+        top: -10px;
+        right: var(--space-3);
+        background-color: var(--color-primary);
+        color: var(--color-text-on-primary);
+        font-family: var(--font-display);
+        font-size: 0.65rem;
+        letter-spacing: 0.8px;
+        padding: 3px 10px;
+        border-radius: var(--border-radius-sm);
+        transform: rotate(-2deg);
+        box-shadow: 0 3px 10px var(--color-primary-glow);
+    }
+
+    .summary-card-title {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        letter-spacing: 0.8px;
+        color: var(--color-text);
+    }
+
+    .summary-list {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+
+    .summary-item {
+        background-color: var(--color-surface-card);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius-sm);
+        padding: var(--space-2);
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .summary-item dt {
+        font-size: 0.58rem;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--color-text-muted);
+        text-transform: uppercase;
+    }
+
+    .summary-item dd {
+        margin: 0;
+        font-size: 0.8rem;
+        font-weight: 800;
+        color: var(--color-text);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    #summary-sport {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .summary-sub {
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--color-text-muted);
+        font-style: italic;
+    }
+
+    .summary-two-cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-2);
+    }
+
+    .summary-item dd.is-accent {
+        color: var(--color-accent);
+    }
+
+    .summary-status-row {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .summary-status-row dd.is-public {
+        font-family: var(--font-display);
+        font-size: 0.78rem;
+        color: var(--color-text);
+    }
+
+    .create-submit-note {
+        margin: 0;
+        text-align: center;
+        font-size: 0.66rem;
+        color: var(--color-text-muted);
+        font-style: italic;
+    }
+
+    .create-rules-card {
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--border-radius);
+        padding: var(--space-3);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .create-rules-title {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        color: var(--color-text);
+    }
+
+    .create-rules-desc {
+        margin: 0;
+        font-size: 0.7rem;
+        line-height: 1.45;
+        color: var(--color-text-muted);
+    }
+}
+
+@media (min-width: 1080px) {
+    .create-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.9fr);
+        gap: var(--space-4);
+        align-items: start;
+    }
+
+    .create-summary-column {
+        position: sticky;
+        top: var(--space-4);
+    }
+}
