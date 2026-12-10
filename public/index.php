@@ -28,6 +28,7 @@ $routing->get('/profile', ProfileController::class, 'show');
 $routing->get('/settings', SettingsController::class, 'show');
 $routing->post('/settings', SettingsController::class, 'update');
 $routing->get('/game-create', GameController::class, 'create');
+$routing->post('/game-create', GameController::class, 'store');
 $routing->get('/game/{id}', GameController::class, 'show');
 $routing->post('/game/{id}/join', GameController::class, 'join');
 

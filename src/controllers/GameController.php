@@ -23,6 +23,70 @@ final class GameController extends AppController
             $formData['longitude'] = $pitch['lng'];
         }
 
+        $this->renderGameCreate($formData);
+    }
+
+    public function store(): void
+    {
+        $rawDuration = (string) ($_POST['duration'] ?? '90');
+        $rawPlayers = (string) ($_POST['players_limit'] ?? '');
+        $rawCost = (string) ($_POST['total_cost'] ?? '');
+        $rawLat = (string) ($_POST['latitude'] ?? '');
+        $rawLng = (string) ($_POST['longitude'] ?? '');
+
+        $formData = [
+            'visibility' => trim((string) ($_POST['visibility'] ?? '')),
+            'sport' => trim((string) ($_POST['sport'] ?? '')),
+            'title' => trim((string) ($_POST['title'] ?? '')),
+            'location' => trim((string) ($_POST['location'] ?? '')),
+            'date' => trim((string) ($_POST['date'] ?? '')),
+            'time' => trim((string) ($_POST['time'] ?? '')),
+            'duration' => ctype_digit($rawDuration) ? (int) $rawDuration : 0,
+            'players_limit' => ctype_digit($rawPlayers) ? (int) $rawPlayers : 0,
+            'total_cost' => ctype_digit($rawCost) ? (int) $rawCost : -1,
+            'description' => trim((string) ($_POST['description'] ?? '')),
+            'latitude' => is_numeric($rawLat) ? (float) $rawLat : 50.0649,
+            'longitude' => is_numeric($rawLng) ? (float) $rawLng : 19.9135,
+        ];
+
+        $errorMessage = $this->validateGameCreate($formData);
+
+        if ($errorMessage !== null) {
+            if ($formData['players_limit'] < 2 || $formData['players_limit'] > 40) {
+                $formData['players_limit'] = 10;
+            }
+            if ($formData['total_cost'] < 0) {
+                $formData['total_cost'] = 0;
+            }
+            if (!in_array($formData['duration'], [60, 90, 120], true)) {
+                $formData['duration'] = 90;
+            }
+
+            $this->renderGameCreate($formData, errorMessage: $errorMessage);
+            return;
+        }
+
+        // TODO: zapis nowej ustawki ze współrzędnymi do PostgreSQL i przekierowanie do /game/{id} w Lab 07/08
+        $perPerson = $formData['total_cost'] > 0
+            ? (int) ceil($formData['total_cost'] / $formData['players_limit'])
+            : 0;
+        $costSummary = $perPerson > 0 ? $perPerson . ' PLN / os.' : 'darmowa (0 PLN)';
+
+        $this->renderGameCreate(
+            $formData,
+            successMessage: sprintf(
+                'Formularz ustawki jest poprawny (%s, zrzutka: %s). Zapis do PostgreSQL podepniemy w kolejnym etapie!',
+                $formData['location'],
+                $costSummary,
+            ),
+        );
+    }
+
+    private function renderGameCreate(
+        array $formData,
+        ?string $errorMessage = null,
+        ?string $successMessage = null,
+    ): void {
         $this->render('game-create', [
             'pageTitle' => 'DoGrywka - Stwórz ustawkę',
             'activeNav' => 'game-create',
@@ -33,7 +97,57 @@ final class GameController extends AppController
             ],
             'sports' => $this->getCreateSports(),
             'formData' => $formData,
+            'errorMessage' => $errorMessage,
+            'successMessage' => $successMessage,
         ]);
+    }
+
+    private function validateGameCreate(array $data): ?string
+    {
+        if (!in_array($data['visibility'], ['public', 'private'], true)) {
+            return 'Wybierz poprawny tryb dostępności szatni.';
+        }
+
+        $allowedSports = array_column($this->getCreateSports(), 'key');
+        if (!in_array($data['sport'], $allowedSports, true)) {
+            return 'Wybierz jedną z dostępnych dyscyplin sportowych.';
+        }
+
+        if (mb_strlen((string) $data['title']) > 100) {
+            return 'Tytuł ustawki nie może przekraczać 100 znaków.';
+        }
+
+        $locationLen = mb_strlen((string) $data['location']);
+        if ($locationLen < 3 || $locationLen > 120) {
+            return 'Podaj nazwę boiska lub adres (od 3 do 120 znaków).';
+        }
+
+        $dateObj = \DateTimeImmutable::createFromFormat('Y-m-d H:i', $data['date'] . ' ' . $data['time']);
+        if ($dateObj === false) {
+            return 'Podaj poprawną datę oraz godzinę rozpoczęcia ustawki.';
+        }
+
+        if ($dateObj->getTimestamp() < time() - 300) {
+            return 'Termin ustawki nie może być w przeszłości.';
+        }
+
+        if (!in_array($data['duration'], [60, 90, 120], true)) {
+            return 'Wybierz poprawny czas trwania ustawki.';
+        }
+
+        if ($data['players_limit'] < 2 || $data['players_limit'] > 40) {
+            return 'Limit graczy musi wynosić od 2 do 40 osób.';
+        }
+
+        if ($data['total_cost'] < 0 || $data['total_cost'] > 5000) {
+            return 'Koszt wynajęcia obiektu musi mieścić się w zakresie 0–5000 PLN.';
+        }
+
+        if ($data['latitude'] < -90 || $data['latitude'] > 90 || $data['longitude'] < -180 || $data['longitude'] > 180) {
+            return 'Współrzędne lokalizacji na mapie są nieprawidłowe.';
+        }
+
+        return null;
     }
 
     public function show(int $id): void
