@@ -6888,3 +6888,57 @@ body.not-found-body {
 .not-found-body .app-footer {
     padding: var(--space-3);
 }
+
+@media (min-width: 768px) {
+    body.not-found-body {
+        padding-bottom: 0;
+    }
+
+    .not-found-body .not-found-main {
+        margin-left: 0;
+        margin-right: 0;
+        max-width: none;
+        width: 100%;
+        padding: var(--space-5) var(--space-4);
+    }
+
+    .not-found-card {
+        max-width: 580px;
+        padding: var(--space-5);
+        gap: var(--space-4);
+    }
+
+    .not-found-code {
+        font-size: 6rem;
+        letter-spacing: 6px;
+    }
+
+    .not-found-title {
+        font-size: 1.85rem;
+    }
+
+    .not-found-description {
+        font-size: 0.98rem;
+        max-width: 44ch;
+    }
+
+    .not-found-actions {
+        flex-direction: row;
+        justify-content: center;
+        gap: var(--space-3);
+    }
+
+    .not-found-btn {
+        width: auto;
+        min-width: 190px;
+        padding: 12px var(--space-4);
+    }
+
+    .not-found-body .app-footer {
+        margin-left: 0;
+        margin-right: auto;
+        max-width: 1120px;
+        width: 100%;
+        padding: var(--space-4) var(--space-4) var(--space-5);
+    }
+}
