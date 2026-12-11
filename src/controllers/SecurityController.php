@@ -56,9 +56,48 @@ final class SecurityController extends AppController
 
     public function forgotPassword(): void
     {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->render('forgot-password', [
+                'pageTitle' => 'DoGrywka - Odzyskiwanie hasła',
+            ]);
+            return;
+        }
+
+        $email = trim((string) ($_POST['email'] ?? ''));
+
+        $oldInput = [
+            'email' => $email,
+        ];
+
+        $errorMessage = $this->validateForgotPassword($email);
+
+        if ($errorMessage !== null) {
+            $this->render('forgot-password', [
+                'pageTitle' => 'DoGrywka - Odzyskiwanie hasła',
+                'errorMessage' => $errorMessage,
+                'oldInput' => $oldInput,
+            ]);
+            return;
+        }
+
+        // TODO: weryfikacja adresu w PostgreSQL i wysyłka tokenu resetującego przez Mailpit w kolejnym etapie
         $this->render('forgot-password', [
             'pageTitle' => 'DoGrywka - Odzyskiwanie hasła',
+            'successMessage' => 'Jeśli podany adres istnieje w bazie, wyślemy na niego link resetujący (wysyłkę przez Mailpit podepniemy w kolejnym etapie).',
         ]);
+    }
+
+    private function validateForgotPassword(string $email): ?string
+    {
+        if ($email === '') {
+            return 'Podaj adres e-mail przypisany do konta.';
+        }
+
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return 'Podaj poprawny adres e-mail.';
+        }
+
+        return null;
     }
 
     public function register(): void
