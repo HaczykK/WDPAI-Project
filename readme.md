@@ -78,6 +78,7 @@ docker compose up -d server php
 
 - **`/`** oraz **`/login`** (`GET`, `POST`) – ekran logowania (`SecurityController::login`).
 - **`/register`** (`GET`, `POST`) – ekran rejestracji (`SecurityController::register`).
+- **`/forgot-password`** (`GET`, `POST`) – odzyskiwanie hasła (`SecurityController::forgotPassword`).
 - **`/home`** (`GET`) – strona główna / panel gracza (`DefaultController::index`).
 - **`/region`** (`GET`) – mapa spotów i filtry (`RegionController::show`).
 - **`/locker-room`** (`GET`, `POST`) – szatnia, skład i zrzutki (`LockerRoomController::show`, `handleAction`).
@@ -85,6 +86,7 @@ docker compose up -d server php
 - **`/settings`** (`GET`, `POST`) – ustawienia i preferencje (`SettingsController::show`, `update`).
 - **`/game-create`** (`GET`, `POST`) – kreator nowej ustawki (`GameController::create`, `store`).
 - **`/game/{id}`** (`GET`) oraz **`/game/{id}/join`** (`POST`) – szczegóły ustawki i zapisy (`GameController::show`, `join`).
+- **`/faq`** (`GET`) – pomoc, zasady fair-play i regulamin boiska (`DefaultController::faq`).
 - **Obsługa 404** – dla każdej niezdefiniowanej trasy (`DefaultController::notFound`).
 
 ---

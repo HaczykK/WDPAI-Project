@@ -10,6 +10,7 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z mockowanymi danymi w kontrole
 
 - `/` oraz `/login` (`GET`, `POST`) – logowanie (`SecurityController::login`),
 - `/register` (`GET`, `POST`) – rejestracja (`SecurityController::register`),
+- `/forgot-password` (`GET`, `POST`) – formularz odzyskiwania hasla z walidacja adresu e-mail (`SecurityController::forgotPassword`),
 - `/home` (`GET`) – strona glowna / baza gracza z vlepkami i lista ustawek (`DefaultController::index`),
 - `/region` (`GET`) – wyszukiwarka spotow, filtry dyscyplin i interaktywna mapa Krakowa w OpenStreetMap/Leaflet z geolokalizacja (`RegionController::show`),
 - `/locker-room` (`GET`, `POST`) – szatnia aktywnych ustawek gracza (przelacznik gierek, zrzutka BLIK, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`),
@@ -17,9 +18,8 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z mockowanymi danymi w kontrole
 - `/settings` (`GET`, `POST`) – preferencje uzytkownika, suwak zasiegu i numer BLIK (`SettingsController::show`, `update`),
 - `/game-create` (`GET`, `POST`) – kreator nowej ustawki z auto-kalkulatorem zrzutki, mini-mapa Leaflet i geokodowaniem adresu Nominatim (`GameController::create`, `store`),
 - `/game/{id}` (`GET`) oraz `/game/{id}/join` (`POST`) – szczegoly ustawki, sklad i dolaczanie/wypisywanie (`GameController::show`, `join`),
+- `/faq` (`GET`) – pomoc, zasady fair-play i regulamin boiska (`DefaultController::faq`),
 - odpowiedz `404` dla nieznanych tras i nieistniejacych ID gier (`DefaultController::notFound`).
-
-Do usuniecia w ramach porzadkow pozostaje nieuzywany plik startowy `public/views/projects.html.php`.
 
 ## Stack technologiczny
 
@@ -152,10 +152,10 @@ Kazda wartosc pochodzaca od uzytkownika lub z bazy musi byc escapowana w konteks
 
 Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leaflet/OSM oraz bazowa obsluga `GET`/`POST` z walidacja na mockowanych danych sa juz ukonczone. Kolejne etapy realizuj stopniowo, w **malych krokach pod osobne, atomowe commity** (uzytkownik sam testuje w przegladarce i wykonuje `git commit`):
 
-1. **Drobne porzadki (opcjonalnie przed baza):**
+1. **Drobne porzadki *(ukonczone)*:**
    - ostylowanie `public/views/not-found.html.php` pod design system i motyw Dark/Light,
    - usuniecie nieuzywanego `public/views/projects.html.php`,
-   - ewentualne lekkie widoki dla linkow `/faq` oraz `/forgot-password`.
+   - dodanie lekkich widokow dla linkow `/faq` oraz `/forgot-password` (z walidacja `POST`).
 2. **Baza danych PostgreSQL, schemat i polaczenie PDO:**
    - zaprojektowanie schematu relacyjnego (`users`, `pitches`, `games`, `game_participants`, `stickers`, `user_stickers`),
    - utworzenie `docker/db/init.sql` (schemat + dane startowe w Krakowie),
