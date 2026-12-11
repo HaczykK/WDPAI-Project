@@ -6935,11 +6935,11 @@ body.not-found-body {
     }
 
     .not-found-body .app-footer {
-        margin-left: 0;
+        margin-left: auto;
         margin-right: auto;
         max-width: 1120px;
         width: 100%;
-        padding: var(--space-4) var(--space-4) var(--space-5);
+        padding: var(--space-4) var(--space-3) var(--space-5);
     }
 }
 
@@ -7233,4 +7233,64 @@ body.faq-body {
 
 .faq-body .app-footer {
     padding: var(--space-3);
+}
+
+@media (min-width: 768px) {
+    body.faq-body {
+        padding-bottom: 0;
+    }
+
+    .faq-body .faq-main {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 1120px;
+        width: 100%;
+        padding: var(--space-3) var(--space-3) var(--space-5);
+        gap: var(--space-4);
+    }
+
+    .faq-hero {
+        padding: var(--space-5);
+        gap: var(--space-3);
+    }
+
+    .faq-title {
+        font-size: 2.2rem;
+    }
+
+    .faq-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4);
+        align-items: start;
+    }
+
+    .faq-section-card {
+        padding: var(--space-4);
+    }
+
+    .faq-cta-card {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--space-4) var(--space-5);
+    }
+
+    .faq-cta-actions {
+        flex-direction: row;
+        flex-shrink: 0;
+    }
+
+    .faq-cta-btn {
+        min-width: 160px;
+        padding: 12px var(--space-4);
+    }
+
+    .faq-body .app-footer {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 1120px;
+        width: 100%;
+        padding: var(--space-4) var(--space-3) var(--space-5);
+    }
 }
