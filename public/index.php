@@ -31,6 +31,7 @@ $routing->get('/game-create', GameController::class, 'create');
 $routing->post('/game-create', GameController::class, 'store');
 $routing->get('/game/{id}', GameController::class, 'show');
 $routing->post('/game/{id}/join', GameController::class, 'join');
+$routing->get('/faq', DefaultController::class, 'faq');
 
 $routeFound = $routing->dispatch(
     $_SERVER['REQUEST_METHOD'],
