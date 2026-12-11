@@ -20,6 +20,7 @@ $routing->get('/login', SecurityController::class, 'login');
 $routing->post('/login', SecurityController::class, 'login');
 $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
+$routing->get('/forgot-password', SecurityController::class, 'forgotPassword');
 $routing->get('/home', DefaultController::class, 'index');
 $routing->get('/region', RegionController::class, 'show');
 $routing->get('/locker-room', LockerRoomController::class, 'show');

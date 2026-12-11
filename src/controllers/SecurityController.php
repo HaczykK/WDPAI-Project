@@ -54,6 +54,13 @@ final class SecurityController extends AppController
         return null;
     }
 
+    public function forgotPassword(): void
+    {
+        $this->render('forgot-password', [
+            'pageTitle' => 'DoGrywka - Odzyskiwanie hasła',
+        ]);
+    }
+
     public function register(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
