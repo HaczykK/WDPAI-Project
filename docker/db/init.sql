@@ -118,3 +118,13 @@ CREATE TABLE IF NOT EXISTS stickers (
         tone IN ('danger', 'success', 'warning', 'orange', 'gold', 'neutral', 'primary', 'accent')
     )
 );
+
+CREATE TABLE IF NOT EXISTS user_stickers (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    sticker_id BIGINT NOT NULL REFERENCES stickers (id) ON DELETE CASCADE,
+    awarded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT user_stickers_unique UNIQUE (user_id, sticker_id)
+);
+
+CREATE INDEX IF NOT EXISTS user_stickers_user_awarded_idx ON user_stickers (user_id, awarded_at DESC);
