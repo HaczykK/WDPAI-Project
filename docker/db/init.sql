@@ -102,3 +102,19 @@ CREATE TABLE IF NOT EXISTS game_participants (
 
 CREATE INDEX IF NOT EXISTS game_participants_game_status_idx ON game_participants (game_id, status);
 CREATE INDEX IF NOT EXISTS game_participants_user_id_idx ON game_participants (user_id);
+
+CREATE TABLE IF NOT EXISTS stickers (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code VARCHAR(16) NOT NULL UNIQUE,
+    category VARCHAR(40) NOT NULL,
+    tag VARCHAR(40) NOT NULL,
+    tone VARCHAR(20) NOT NULL DEFAULT 'neutral',
+    icon VARCHAR(16) NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    short_desc VARCHAR(160) NOT NULL,
+    long_desc TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT stickers_tone_check CHECK (
+        tone IN ('danger', 'success', 'warning', 'orange', 'gold', 'neutral', 'primary', 'accent')
+    )
+);
