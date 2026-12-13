@@ -49,3 +49,41 @@ CREATE TABLE IF NOT EXISTS pitches (
 );
 
 CREATE INDEX IF NOT EXISTS pitches_sport_key_idx ON pitches (sport_key);
+
+CREATE TABLE IF NOT EXISTS games (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    organizer_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    pitch_id BIGINT NULL REFERENCES pitches (id) ON DELETE SET NULL,
+    title VARCHAR(120) NOT NULL,
+    sport_key VARCHAR(30) NOT NULL,
+    location VARCHAR(120) NOT NULL,
+    lat DOUBLE PRECISION NOT NULL,
+    lng DOUBLE PRECISION NOT NULL,
+    starts_at TIMESTAMPTZ NOT NULL,
+    duration_minutes SMALLINT NOT NULL DEFAULT 90,
+    players_limit SMALLINT NOT NULL,
+    total_cost INTEGER NOT NULL DEFAULT 0,
+    visibility VARCHAR(20) NOT NULL DEFAULT 'public',
+    description TEXT NULL,
+    equipment TEXT NULL,
+    reservation_code VARCHAR(80) NULL,
+    alert_banner TEXT NULL,
+    organizer_note TEXT NULL,
+    is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT games_sport_key_check CHECK (
+        sport_key IN ('football', 'basketball', 'volleyball', 'boardgames', 'pingpong', 'running')
+    ),
+    CONSTRAINT games_lat_check CHECK (lat BETWEEN -90 AND 90),
+    CONSTRAINT games_lng_check CHECK (lng BETWEEN -180 AND 180),
+    CONSTRAINT games_duration_check CHECK (duration_minutes BETWEEN 15 AND 360),
+    CONSTRAINT games_players_limit_check CHECK (players_limit BETWEEN 2 AND 40),
+    CONSTRAINT games_total_cost_check CHECK (total_cost BETWEEN 0 AND 5000),
+    CONSTRAINT games_visibility_check CHECK (visibility IN ('public', 'private'))
+);
+
+CREATE INDEX IF NOT EXISTS games_starts_at_idx ON games (starts_at);
+CREATE INDEX IF NOT EXISTS games_sport_key_idx ON games (sport_key);
+CREATE INDEX IF NOT EXISTS games_organizer_id_idx ON games (organizer_id);
+CREATE INDEX IF NOT EXISTS games_visibility_idx ON games (visibility);
