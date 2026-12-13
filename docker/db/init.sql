@@ -87,3 +87,18 @@ CREATE INDEX IF NOT EXISTS games_starts_at_idx ON games (starts_at);
 CREATE INDEX IF NOT EXISTS games_sport_key_idx ON games (sport_key);
 CREATE INDEX IF NOT EXISTS games_organizer_id_idx ON games (organizer_id);
 CREATE INDEX IF NOT EXISTS games_visibility_idx ON games (visibility);
+
+CREATE TABLE IF NOT EXISTS game_participants (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    game_id BIGINT NOT NULL REFERENCES games (id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL DEFAULT 'squad',
+    is_paid BOOLEAN NOT NULL DEFAULT FALSE,
+    note VARCHAR(120) NULL,
+    joined_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT game_participants_status_check CHECK (status IN ('squad', 'bench')),
+    CONSTRAINT game_participants_unique UNIQUE (game_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS game_participants_game_status_idx ON game_participants (game_id, status);
+CREATE INDEX IF NOT EXISTS game_participants_user_id_idx ON game_participants (user_id);
