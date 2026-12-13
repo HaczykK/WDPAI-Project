@@ -29,3 +29,23 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE INDEX IF NOT EXISTS users_role_idx ON users (role);
+
+CREATE TABLE IF NOT EXISTS pitches (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    short_label VARCHAR(40) NOT NULL,
+    sport_key VARCHAR(30) NOT NULL,
+    address VARCHAR(160) NOT NULL,
+    facility_note VARCHAR(200) NULL,
+    lat DOUBLE PRECISION NOT NULL,
+    lng DOUBLE PRECISION NOT NULL,
+    is_free BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pitches_sport_key_check CHECK (
+        sport_key IN ('football', 'basketball', 'volleyball', 'boardgames', 'pingpong', 'running')
+    ),
+    CONSTRAINT pitches_lat_check CHECK (lat BETWEEN -90 AND 90),
+    CONSTRAINT pitches_lng_check CHECK (lng BETWEEN -180 AND 180)
+);
+
+CREATE INDEX IF NOT EXISTS pitches_sport_key_idx ON pitches (sport_key);
