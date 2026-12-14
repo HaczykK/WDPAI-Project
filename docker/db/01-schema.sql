@@ -1,4 +1,5 @@
 -- Schemat bazy danych DoGrywka (PostgreSQL 16)
+-- Znormalizowany do 1NF, 2NF i 3NF (relacje 1:1, 1:N oraz M:N)
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -6,37 +7,47 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'player',
-    rank_title VARCHAR(60) NOT NULL DEFAULT 'Nowy na Orliku',
     level INTEGER NOT NULL DEFAULT 1,
     xp INTEGER NOT NULL DEFAULT 0,
-    sector VARCHAR(60) NOT NULL DEFAULT 'Rejon 04',
-    district VARCHAR(80) NOT NULL DEFAULT 'Kraków, Krowodrza / Błonia',
-    search_radius SMALLINT NOT NULL DEFAULT 3,
-    profile_visibility VARCHAR(20) NOT NULL DEFAULT 'public',
-    blik_number VARCHAR(20) NULL,
-    notify_assistant BOOLEAN NOT NULL DEFAULT TRUE,
-    notify_match_alarm BOOLEAN NOT NULL DEFAULT TRUE,
-    notify_blik_pings BOOLEAN NOT NULL DEFAULT TRUE,
     bio TEXT NULL,
     avatar_path VARCHAR(255) NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT users_role_check CHECK (role IN ('player', 'organizer', 'moderator')),
     CONSTRAINT users_level_check CHECK (level >= 1),
-    CONSTRAINT users_xp_check CHECK (xp >= 0),
-    CONSTRAINT users_search_radius_check CHECK (search_radius BETWEEN 1 AND 10),
-    CONSTRAINT users_visibility_check CHECK (profile_visibility IN ('public', 'squad'))
+    CONSTRAINT users_xp_check CHECK (xp >= 0)
 );
 
 CREATE INDEX IF NOT EXISTS users_role_idx ON users (role);
+
+-- Relacja 1:1 z tabelą users (preferencje z ekranu /settings)
+CREATE TABLE IF NOT EXISTS user_settings (
+    user_id BIGINT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    city VARCHAR(60) NOT NULL DEFAULT 'Kraków',
+    district VARCHAR(80) NOT NULL DEFAULT 'Krowodrza / Błonia',
+    sector VARCHAR(40) NOT NULL DEFAULT 'Rejon 04',
+    search_radius SMALLINT NOT NULL DEFAULT 3,
+    profile_visibility VARCHAR(20) NOT NULL DEFAULT 'public',
+    blik_number VARCHAR(20) NULL,
+    notify_assistant BOOLEAN NOT NULL DEFAULT TRUE,
+    notify_match_alarm BOOLEAN NOT NULL DEFAULT TRUE,
+    notify_blik_pings BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT user_settings_radius_check CHECK (search_radius BETWEEN 1 AND 10),
+    CONSTRAINT user_settings_visibility_check CHECK (profile_visibility IN ('public', 'squad'))
+);
 
 CREATE TABLE IF NOT EXISTS pitches (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name VARCHAR(120) NOT NULL,
     short_label VARCHAR(40) NOT NULL,
     sport_key VARCHAR(30) NOT NULL,
-    address VARCHAR(160) NOT NULL,
-    facility_note VARCHAR(200) NULL,
+    city VARCHAR(60) NOT NULL DEFAULT 'Kraków',
+    district VARCHAR(80) NULL,
+    street_address VARCHAR(120) NOT NULL,
+    surface VARCHAR(60) NULL,
+    has_lighting BOOLEAN NOT NULL DEFAULT FALSE,
+    notes VARCHAR(200) NULL,
     lat DOUBLE PRECISION NOT NULL,
     lng DOUBLE PRECISION NOT NULL,
     is_free BOOLEAN NOT NULL DEFAULT TRUE,
@@ -49,16 +60,15 @@ CREATE TABLE IF NOT EXISTS pitches (
 );
 
 CREATE INDEX IF NOT EXISTS pitches_sport_key_idx ON pitches (sport_key);
+CREATE INDEX IF NOT EXISTS pitches_city_district_idx ON pitches (city, district);
 
+-- Relacje 1:N z users (organizer_id) oraz pitches (pitch_id)
 CREATE TABLE IF NOT EXISTS games (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     organizer_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    pitch_id BIGINT NULL REFERENCES pitches (id) ON DELETE SET NULL,
+    pitch_id BIGINT NOT NULL REFERENCES pitches (id) ON DELETE RESTRICT,
     title VARCHAR(120) NOT NULL,
     sport_key VARCHAR(30) NOT NULL,
-    location VARCHAR(120) NOT NULL,
-    lat DOUBLE PRECISION NOT NULL,
-    lng DOUBLE PRECISION NOT NULL,
     starts_at TIMESTAMPTZ NOT NULL,
     duration_minutes SMALLINT NOT NULL DEFAULT 90,
     players_limit SMALLINT NOT NULL,
@@ -75,8 +85,6 @@ CREATE TABLE IF NOT EXISTS games (
     CONSTRAINT games_sport_key_check CHECK (
         sport_key IN ('football', 'basketball', 'volleyball', 'boardgames', 'pingpong', 'running')
     ),
-    CONSTRAINT games_lat_check CHECK (lat BETWEEN -90 AND 90),
-    CONSTRAINT games_lng_check CHECK (lng BETWEEN -180 AND 180),
     CONSTRAINT games_duration_check CHECK (duration_minutes BETWEEN 15 AND 360),
     CONSTRAINT games_players_limit_check CHECK (players_limit BETWEEN 2 AND 40),
     CONSTRAINT games_total_cost_check CHECK (total_cost BETWEEN 0 AND 5000),
@@ -86,8 +94,10 @@ CREATE TABLE IF NOT EXISTS games (
 CREATE INDEX IF NOT EXISTS games_starts_at_idx ON games (starts_at);
 CREATE INDEX IF NOT EXISTS games_sport_key_idx ON games (sport_key);
 CREATE INDEX IF NOT EXISTS games_organizer_id_idx ON games (organizer_id);
+CREATE INDEX IF NOT EXISTS games_pitch_id_idx ON games (pitch_id);
 CREATE INDEX IF NOT EXISTS games_visibility_idx ON games (visibility);
 
+-- Relacja M:N między users a games
 CREATE TABLE IF NOT EXISTS game_participants (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     game_id BIGINT NOT NULL REFERENCES games (id) ON DELETE CASCADE,
@@ -119,6 +129,7 @@ CREATE TABLE IF NOT EXISTS stickers (
     )
 );
 
+-- Relacja M:N między users a stickers
 CREATE TABLE IF NOT EXISTS user_stickers (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
