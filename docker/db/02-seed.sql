@@ -269,3 +269,206 @@ FROM (
 WHERE NOT EXISTS (
     SELECT 1 FROM pitches p WHERE p.name = v.name
 );
+
+-- 4. Przykładowe ustawki w Krakowie (relacje 1:N z users i pitches)
+INSERT INTO games (
+    organizer_id,
+    pitch_id,
+    title,
+    sport_key,
+    starts_at,
+    duration_minutes,
+    players_limit,
+    total_cost,
+    visibility,
+    description,
+    equipment,
+    reservation_code,
+    alert_banner,
+    organizer_note,
+    is_featured
+)
+SELECT
+    u.id,
+    p.id,
+    v.title,
+    v.sport_key,
+    v.starts_at,
+    v.duration_minutes,
+    v.players_limit,
+    v.total_cost,
+    v.visibility,
+    v.description,
+    v.equipment,
+    v.reservation_code,
+    v.alert_banner,
+    v.organizer_note,
+    v.is_featured
+FROM (
+    VALUES
+        (
+            'Seba_Kapitan',
+            'Orlik przy ul. Reymonta',
+            'Piłka nożna 6v6 // Orlik Reymonta',
+            'football',
+            (CURRENT_DATE + 1 + TIME '18:00') AT TIME ZONE 'Europe/Warsaw',
+            90,
+            12,
+            0,
+            'public',
+            'Szukamy 2 graczy do szybkiej gry 6v6 na Orliku. Poziom rekreacyjny, tempo równe, gramy na dwie bramki.',
+            'Mamy piłkę meczową i 6 znaczników. Zabierz korki na sztuczną trawę lub turfy.',
+            'REZERWACJA ORLIK #51204 POTWIERDZONA',
+            'Oświetlenie opłacone! Zbiórka pod bramką wejściową 15 minut przed startem.',
+            'Orlik darmowy z rezerwacji miejskiej – zabieramy po dwie koszulki (jasną i ciemną).',
+            TRUE
+        ),
+        (
+            'Kacper_Orlik',
+            'Park Jordana — Boisko B',
+            'Kosz 3v3 // Park Jordana',
+            'basketball',
+            (CURRENT_DATE + 2 + TIME '17:30') AT TIME ZONE 'Europe/Warsaw',
+            75,
+            6,
+            0,
+            'public',
+            'Brakuje jednej osoby do pełnych dwóch trójek na boisku B w Parku Jordana. Gramy do 15 punktów, wygrany zostaje na placu.',
+            'Piłka Spalding 3x3 na miejscu. Przydadzą się dwie koszulki (jasna i ciemna).',
+            NULL,
+            NULL,
+            NULL,
+            FALSE
+        ),
+        (
+            'Mateusz_L89',
+            'Hala Błonia',
+            'Siatkówka halowa // Hala Błonia',
+            'volleyball',
+            (CURRENT_DATE + 3 + TIME '19:00') AT TIME ZONE 'Europe/Warsaw',
+            90,
+            12,
+            180,
+            'public',
+            'Spokojna gierka 6 na 6 na pełnowymiarowym parkiecie. Zrzutka 15 PLN od osoby na wynajem hali.',
+            'Wymagane halówki z jasną podeszwą (non-marking). Siatka i piłki Mikasa zapewnione na hali.',
+            'REZERWACJA HALA #488291 POTWIERDZONA',
+            'Zbiórka zamyka się 2h przed startem. Parkiet opłacony z góry na recepcji!',
+            'Wysyłajcie z dopiskiem: HALA BŁONIA + NICK. Przed wejściem zamykam listę wpłat.',
+            FALSE
+        ),
+        (
+            'Kamil_10',
+            'Klubokawiarnia Czarnowiejska',
+            'Catan + planszówki // Czarnowiejska',
+            'boardgames',
+            (CURRENT_DATE + 4 + TIME '20:00') AT TIME ZONE 'Europe/Warsaw',
+            120,
+            7,
+            70,
+            'public',
+            'Ciepła miejscówka, wolne krzesła przy dużym stole. Zrzutka na rezerwację stołu i dzbanki herbaty.',
+            'Mam podstawkę Catan + dodatek Żeglarze oraz Tajniaków.',
+            'STOLIK #14 REZERWACJA',
+            NULL,
+            'Rozliczamy się na miejscu albo BLIK-iem po grze.',
+            FALSE
+        ),
+        (
+            'Tomek_Wariat',
+            'Błonia Krakowskie — Pętla',
+            'Wieczorne bieganie // Pętla Błonia',
+            'running',
+            (CURRENT_DATE + 5 + TIME '19:30') AT TIME ZONE 'Europe/Warsaw',
+            60,
+            16,
+            0,
+            'public',
+            'Spokojne 2 kółka wokół Błoń tempem konwersacyjnym (ok. 5:30/km). Zbiórka przy Cichym Kąciku.',
+            'Zabierz czołówkę lub opaskę odblaskową.',
+            NULL,
+            NULL,
+            NULL,
+            FALSE
+        )
+) AS v (
+    organizer_nickname,
+    pitch_name,
+    title,
+    sport_key,
+    starts_at,
+    duration_minutes,
+    players_limit,
+    total_cost,
+    visibility,
+    description,
+    equipment,
+    reservation_code,
+    alert_banner,
+    organizer_note,
+    is_featured
+)
+JOIN users u ON u.nickname = v.organizer_nickname
+JOIN pitches p ON p.name = v.pitch_name
+WHERE NOT EXISTS (
+    SELECT 1 FROM games g WHERE g.title = v.title
+);
+
+-- 5. Uczestnicy ustawek i zrzutki (relacja M:N przez game_participants)
+INSERT INTO game_participants (game_id, user_id, status, is_paid, note)
+SELECT
+    g.id,
+    u.id,
+    v.status,
+    v.is_paid,
+    v.note
+FROM (
+    VALUES
+        -- Orlik Reymonta (10/12 w składzie, darmowy orlik)
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Seba_Kapitan', 'squad', TRUE, 'Organizator • Ma piłkę i znaczniki'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Kamil_10', 'squad', TRUE, 'Potwierdzony na zbiórce'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Piotrek_Turbo', 'squad', TRUE, 'Potwierdzony wczoraj'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Mateusz_L89', 'squad', TRUE, 'Potwierdzony dzisiaj'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Bartas_Def', 'squad', TRUE, 'Potwierdzony na zbiórce'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Wojtek_Snajper', 'squad', TRUE, 'Potwierdzony na zbiórce'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Chudi_Street', 'squad', TRUE, 'Potwierdzony na zbiórce'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Krystian_Bramka', 'squad', TRUE, 'Potwierdzony na zbiórce'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Kacper_Orlik', 'squad', TRUE, 'Potwierdzony na zbiórce'),
+        ('Piłka nożna 6v6 // Orlik Reymonta', 'Tomek_Wariat', 'squad', TRUE, 'Potwierdzony na zbiórce'),
+
+        -- Park Jordana 3v3 (5/6 w składzie)
+        ('Kosz 3v3 // Park Jordana', 'Kacper_Orlik', 'squad', TRUE, 'Organizator • Przynosi piłkę'),
+        ('Kosz 3v3 // Park Jordana', 'Piotrek_Turbo', 'squad', TRUE, 'Potwierdzony'),
+        ('Kosz 3v3 // Park Jordana', 'Bartas_Def', 'squad', TRUE, 'Potwierdzony'),
+        ('Kosz 3v3 // Park Jordana', 'Wojtek_Snajper', 'squad', TRUE, 'Potwierdzony'),
+        ('Kosz 3v3 // Park Jordana', 'Chudi_Street', 'squad', TRUE, 'Potwierdzony'),
+
+        -- Hala Błonia (10/12 w składzie + 2 na ławce, zrzutka BLIK 15 PLN)
+        ('Siatkówka halowa // Hala Błonia', 'Mateusz_L89', 'squad', TRUE, 'Wpłacono (Gospodarz kasy)'),
+        ('Siatkówka halowa // Hala Błonia', 'Kamil_10', 'squad', TRUE, 'BLIK wczoraj o 21:40'),
+        ('Siatkówka halowa // Hala Błonia', 'Ola_Siatka', 'squad', TRUE, 'BLIK • 12:10'),
+        ('Siatkówka halowa // Hala Błonia', 'Seba_Kapitan', 'squad', TRUE, 'BLIK • 14:20'),
+        ('Siatkówka halowa // Hala Błonia', 'Piotrek_Turbo', 'squad', TRUE, 'BLIK • Dziś 07:42'),
+        ('Siatkówka halowa // Hala Błonia', 'Bartas_Def', 'squad', TRUE, 'BLIK • Dziś 10:03'),
+        ('Siatkówka halowa // Hala Błonia', 'Kacper_Orlik', 'squad', TRUE, 'Gotówka przed halą'),
+        ('Siatkówka halowa // Hala Błonia', 'Mlody_Koks', 'squad', TRUE, 'BLIK • Wczoraj 19:28'),
+        ('Siatkówka halowa // Hala Błonia', 'Krystian_Bramka', 'squad', FALSE, 'Czeka na wpłatę BLIK (15 PLN)'),
+        ('Siatkówka halowa // Hala Błonia', 'Wojtek_Snajper', 'squad', FALSE, 'Czeka na wpłatę BLIK (15 PLN)'),
+        ('Siatkówka halowa // Hala Błonia', 'Tomek_Wariat', 'bench', FALSE, '1. w kolejce na ławce rezerwowych'),
+        ('Siatkówka halowa // Hala Błonia', 'Chudi_Street', 'bench', FALSE, '2. w kolejce na ławce rezerwowych'),
+
+        -- Czarnowiejska (4/7 przy stole)
+        ('Catan + planszówki // Czarnowiejska', 'Kamil_10', 'squad', TRUE, 'Gospodarz stołu'),
+        ('Catan + planszówki // Czarnowiejska', 'Ola_Siatka', 'squad', TRUE, 'BLIK na herbatę'),
+        ('Catan + planszówki // Czarnowiejska', 'Seba_Kapitan', 'squad', TRUE, 'BLIK'),
+        ('Catan + planszówki // Czarnowiejska', 'Mateusz_L89', 'squad', FALSE, 'Rozliczenie na miejscu'),
+
+        -- Błonia bieganie (4/16)
+        ('Wieczorne bieganie // Pętla Błonia', 'Tomek_Wariat', 'squad', TRUE, 'Prowadzi tempo'),
+        ('Wieczorne bieganie // Pętla Błonia', 'Kamil_10', 'squad', TRUE, 'Potwierdzony'),
+        ('Wieczorne bieganie // Pętla Błonia', 'Ola_Siatka', 'squad', TRUE, 'Potwierdzony'),
+        ('Wieczorne bieganie // Pętla Błonia', 'Piotrek_Turbo', 'squad', TRUE, 'Potwierdzony')
+) AS v (game_title, nickname, status, is_paid, note)
+JOIN games g ON g.title = v.game_title
+JOIN users u ON u.nickname = v.nickname
+ON CONFLICT (game_id, user_id) DO NOTHING;
