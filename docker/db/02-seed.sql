@@ -472,3 +472,96 @@ FROM (
 JOIN games g ON g.title = v.game_title
 JOIN users u ON u.nickname = v.nickname
 ON CONFLICT (game_id, user_id) DO NOTHING;
+
+-- 6. Definicje vlepek (obecność, rozliczenia, organizacja — bez statystyk meczowych)
+INSERT INTO stickers (code, category, tag, tone, icon, name, short_desc, long_desc)
+VALUES
+    (
+        '#01',
+        'FREKWENCJA',
+        '#ORLIK',
+        'danger',
+        '🏅',
+        'Stały Bywalec',
+        'Zawsze pierwszy na zbiórce',
+        'Zna każdą krzywą linię na murawie i zawsze melduje się punktualnie na zbiórce przed gwizdkiem.'
+    ),
+    (
+        '#02',
+        'SZACUNEK',
+        'ROZLICZONE',
+        'success',
+        '🔥',
+        'Czyste Konto',
+        'Brak zaległości zrzutkowych',
+        'O długu na orlikach zapomnij. Zrzutka BLIK leci w ułamku sekundy po potwierdzeniu miejsca w szatni.'
+    ),
+    (
+        '#03',
+        'ALARM 24/7',
+        'RATUNEK',
+        'warning',
+        '🛸',
+        'Ratownik Składu',
+        'Wbija w 5 min gdy brak gracza',
+        'Wskok z ławki rezerwowych w ostatniej chwili, ratując zbiórkę przed brakiem kompletu.'
+    ),
+    (
+        '#04',
+        'SPRZĘTOWY',
+        'KLUCZNIK',
+        'orange',
+        '🔑',
+        'Gospodarz',
+        'Przyniósł piłkę i znaczniki',
+        'Przyniósł własną pompkę, piłkę meczową i znaczniki dla obu drużyn oraz ogarnął rezerwację obiektu.'
+    ),
+    (
+        '#05',
+        'JUPITERY',
+        'DO 24:00',
+        'gold',
+        '🌙',
+        'Nocna Mara',
+        'Granie pod jupiterem do odcięcia',
+        'Stała obecność na wieczornych gierkach pod jupiterami aż do wyłączenia oświetlenia.'
+    ),
+    (
+        '#06',
+        'ALL-WEATHER',
+        'BLOKI',
+        'neutral',
+        '🌧️',
+        'Blokowy Klasyk',
+        'Zaliczona gra w każdą pogodę',
+        'Obecność na zbiórce w deszczu i chłodzie. „Nie ma złej pogody, są tylko puste ławki”.'
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- 7. Przyznane vlepki graczy (relacja M:N przez user_stickers)
+INSERT INTO user_stickers (user_id, sticker_id, awarded_at)
+SELECT
+    u.id,
+    s.id,
+    v.awarded_at
+FROM (
+    VALUES
+        ('Kamil_10', '#01', CURRENT_TIMESTAMP - INTERVAL '14 days'),
+        ('Kamil_10', '#02', CURRENT_TIMESTAMP - INTERVAL '10 days'),
+        ('Kamil_10', '#03', CURRENT_TIMESTAMP - INTERVAL '7 days'),
+        ('Kamil_10', '#04', CURRENT_TIMESTAMP - INTERVAL '5 days'),
+        ('Kamil_10', '#05', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+        ('Kamil_10', '#06', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+        ('Seba_Kapitan', '#01', CURRENT_TIMESTAMP - INTERVAL '12 days'),
+        ('Seba_Kapitan', '#02', CURRENT_TIMESTAMP - INTERVAL '9 days'),
+        ('Seba_Kapitan', '#04', CURRENT_TIMESTAMP - INTERVAL '3 days'),
+        ('Tomek_Wariat', '#01', CURRENT_TIMESTAMP - INTERVAL '11 days'),
+        ('Tomek_Wariat', '#03', CURRENT_TIMESTAMP - INTERVAL '4 days'),
+        ('Tomek_Wariat', '#06', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+        ('Mateusz_L89', '#01', CURRENT_TIMESTAMP - INTERVAL '8 days'),
+        ('Mateusz_L89', '#02', CURRENT_TIMESTAMP - INTERVAL '6 days'),
+        ('Mateusz_L89', '#04', CURRENT_TIMESTAMP - INTERVAL '1 day')
+) AS v (nickname, sticker_code, awarded_at)
+JOIN users u ON u.nickname = v.nickname
+JOIN stickers s ON s.code = v.sticker_code
+ON CONFLICT (user_id, sticker_id) DO NOTHING;
