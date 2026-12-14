@@ -37,7 +37,7 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z mockowanymi danymi w kontrole
 ```text
 .
 ├── docker/
-│   ├── db/                    # obraz i inicjalizacja PostgreSQL
+│   ├── db/                    # obraz PostgreSQL, 01-schema.sql i 02-seed.sql
 │   ├── nginx/                 # obraz i konfiguracja Nginx (nginx.conf)
 │   └── php/                   # obraz PHP-FPM (rozszerzenia: pdo_pgsql, gd itp.)
 ├── public/                    # jedyny publicznie dostepny katalog (document root)
@@ -47,6 +47,7 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z mockowanymi danymi w kontrole
 │   └── views/                 # szablony widokow (*.html.php) oraz components/nav.html.php
 ├── src/
 │   ├── controllers/           # kontrolery (AppController, DefaultController, GameController, LockerRoomController, ProfileController, RegionController, SecurityController, SettingsController)
+│   ├── Database.php           # konektor PDO (App\Database::connect) dla PostgreSQL
 │   └── Routing.php            # rejestracja i obsluga tras
 ├── .env                       # konfiguracja zmiennych srodowiskowych i portow
 ├── composer.json              # konfiguracja autoloadingu PSR-4
@@ -103,11 +104,11 @@ Kontroler powinien byc cienki. Nie umieszczaj w nim zapytan SQL, HTML ani stylow
 
 ### Model
 
-Warstwa Modelu i repozytoriow bazodanowych nie jest jeszcze zaimplementowana w `src/` (dane w kontrolerach sa obecnie mockowane/statyczne dla Krakowa). Nie udawaj, ze dane widoczne w widokach pochodza z bazy danych. Gdy funkcja wymaga trwalego przechowywania danych:
+Warstwa schematu PostgreSQL (`docker/db/01-schema.sql`, `docker/db/02-seed.sql`) oraz konektor `src/Database.php` (`App\Database::connect(): PDO`) sa juz zaimplementowane. Warstwa Modelu i repozytoriow bazodanowych w `src/Model/` i `src/Repository/` nie jest jeszcze podpieta (dane w kontrolerach sa obecnie mockowane/statyczne dla Krakowa). Nie udawaj, ze dane widoczne w widokach pochodza z bazy danych. Gdy funkcja wymaga trwalego przechowywania danych:
 
-- korzystaj z bazy PostgreSQL przez PDO (`pdo_pgsql`) i dedykowany konektor `src/Database.php`,
-- wydziel dedykowane klasy modelu i repozytorium zamiast dodawac zapytania SQL do kontrolera,
-- zawsze stosuj prepared statements (ochrona przed SQL Injection).
+- korzystaj z bazy PostgreSQL przez PDO (`pdo_pgsql`) i istniejacy konektor `src/Database.php` (`connect(): PDO` zasilany zmiennymi `.env` przekazanymi do `php` w `docker-compose.yaml`),
+- wydziel dedykowane klasy modelu (`src/Model/`) i repozytorium (`src/Repository/`), wstrzykujac zaleznosci z `public/index.php` zamiast tworzyc `Database` lub pisac zapytania SQL w kontrolerze,
+- zawsze stosuj natywne prepared statements (`PDO::ATTR_EMULATE_PREPARES => false`).
 
 Dla nowych klas zgodnych z mapowaniem `App\` w Composerze preferuj katalogi i nazwy klas o zgodnej wielkosci liter, np.:
 
@@ -156,14 +157,15 @@ Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leafl
    - ostylowanie `public/views/not-found.html.php` pod design system i motyw Dark/Light,
    - usuniecie nieuzywanego `public/views/projects.html.php`,
    - dodanie lekkich widokow dla linkow `/faq` oraz `/forgot-password` (z walidacja `POST`).
-2. **Baza danych PostgreSQL, schemat i polaczenie PDO:**
-   - zaprojektowanie schematu relacyjnego (`users`, `pitches`, `games`, `game_participants`, `stickers`, `user_stickers`),
-   - utworzenie `docker/db/init.sql` (schemat + dane startowe w Krakowie),
-   - dodanie klasy `src/Database.php` laczacej sie przez `pdo_pgsql` ze zmiennych `.env`.
-3. **Modele, Repozytoria (DAO), CRUD i wzorzec PRG:**
-   - modele w `src/Model/` (`User`, `Pitch`, `Game`, `Sticker`),
-   - repozytoria w `src/Repository/` (`UserRepository`, `PitchRepository`, `GameRepository`, `StickerRepository`),
-   - podpiecie realnych danych z bazy pod `/home`, `/region`, `/game/{id}`, `/game-create`, `/locker-room`, `/profile`, `/settings` oraz przekierowania PRG (`header('Location: ...')`) po akcjach `POST`.
+2. **Baza danych PostgreSQL, schemat i polaczenie PDO *(ukonczone)*:**
+   - znormalizowany (1NF, 2NF, 3NF) schemat 7 tabel w `docker/db/01-schema.sql` (`users`, `user_settings` w relacji `1:1`, `pitches`, `games`, `game_participants`, `stickers`, `user_stickers`),
+   - idempotentne dane startowe dla Krakowa w `docker/db/02-seed.sql` (12 graczy z hashami `pgcrypto`, 12 rekordow ustawien, 6 obiektow sportowych, 5 ustawek z uczestnikami i 6 vlepek),
+   - klasa `src/Database.php` (`App\Database::connect(): PDO`) laczaca sie przez `pdo_pgsql` ze zmiennych `.env` oraz `healthcheck` i trwaly wolumen `pg-data` w `docker-compose.yaml`.
+3. **Modele, Repozytoria (DAO), CRUD i wzorzec PRG *(kolejny etap)*:**
+   - modele w `src/Model/` (`User`, `UserSettings`, `Pitch`, `Game`, `GameParticipant`, `Sticker`),
+   - lekkie wsparcie wstrzykiwania zaleznosci w `src/Routing.php` (kompozycja `Database -> Repository -> Controller` w `public/index.php`),
+   - repozytoria w `src/Repository/` (`PitchRepository`, `GameRepository`, `GameParticipantRepository`, `UserRepository`, `UserSettingsRepository`, `StickerRepository`),
+   - podpiecie realnych danych z bazy pod `/home`, `/region`, `/game/{id}`, `/game-create`, `/locker-room`, `/profile`, `/settings` oraz przekierowania PRG (`header('Location: ...')`) po akcjach `POST` (z tymczasowym graczem startowym `Kamil_10` do czasu Etapu 4).
 4. **Autentykacja, sesje i role:**
    - rejestracja do bazy (`password_hash`), logowanie (`password_verify`), obsluga `$_SESSION`, trasa `/logout`,
    - role uzytkownikow (np. gracz / organizator / moderator rejonu) i ochrona prywatnych tras przed niezalogowanymi.
