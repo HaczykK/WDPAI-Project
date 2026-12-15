@@ -11,9 +11,25 @@ use App\Controller\ProfileController;
 use App\Controller\RegionController;
 use App\Controller\SecurityController;
 use App\Controller\SettingsController;
+use App\Database;
 use App\Routing;
 
-$routing = new Routing();
+$database = null;
+$getConnection = static function () use (&$database): PDO {
+    $database ??= new Database();
+
+    return $database->connect();
+};
+
+$routing = new Routing([
+    DefaultController::class => static fn (): DefaultController => new DefaultController(),
+    SecurityController::class => static fn (): SecurityController => new SecurityController(),
+    RegionController::class => static fn (): RegionController => new RegionController(),
+    LockerRoomController::class => static fn (): LockerRoomController => new LockerRoomController(),
+    ProfileController::class => static fn (): ProfileController => new ProfileController(),
+    SettingsController::class => static fn (): SettingsController => new SettingsController(),
+    GameController::class => static fn (): GameController => new GameController(),
+]);
 
 $routing->get('/', SecurityController::class, 'login');
 $routing->get('/login', SecurityController::class, 'login');

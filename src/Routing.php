@@ -8,7 +8,32 @@ use App\Controller\AppController;
 
 final class Routing
 {
+    /** @var array<int, array{method: string, pattern: string, controller: class-string<AppController>, action: string}> */
     private array $routes = [];
+
+    /** @var array<class-string<AppController>, callable(): AppController> */
+    private array $controllerFactories = [];
+
+    /**
+     * @param array<class-string<AppController>, callable(): AppController> $controllerFactories
+     */
+    public function __construct(array $controllerFactories = [])
+    {
+        foreach ($controllerFactories as $controllerClass => $factory) {
+            $this->registerFactory($controllerClass, $factory);
+        }
+    }
+
+    /**
+     * Rejestruje leniwą fabrykę kontrolera na potrzeby wstrzykiwania zależności.
+     *
+     * @param class-string<AppController> $controllerClass
+     * @param callable(): AppController $factory
+     */
+    public function registerFactory(string $controllerClass, callable $factory): void
+    {
+        $this->controllerFactories[$controllerClass] = $factory;
+    }
 
     public function get(string $path, string $controller, string $action): void
     {
@@ -82,12 +107,7 @@ final class Routing
                 $parameters,
             );
 
-            $controllerClass = $route['controller'];
-            $controller = new $controllerClass();
-
-            if (!$controller instanceof AppController) {
-                throw new \RuntimeException('Invalid controller');
-            }
+            $controller = $this->resolveController($route['controller']);
 
             $controller->{$route['action']}(...$parameters);
 
@@ -95,5 +115,29 @@ final class Routing
         }
 
         return false;
+    }
+
+    /**
+     * Tworzy instancję kontrolera przez zarejestrowaną fabrykę albo konstruktor bezargumentowy.
+     *
+     * @param class-string<AppController> $controllerClass
+     */
+    private function resolveController(string $controllerClass): AppController
+    {
+        if (isset($this->controllerFactories[$controllerClass])) {
+            $controller = ($this->controllerFactories[$controllerClass])();
+        } else {
+            if (!class_exists($controllerClass)) {
+                throw new \RuntimeException('Invalid controller');
+            }
+
+            $controller = new $controllerClass();
+        }
+
+        if (!$controller instanceof AppController) {
+            throw new \RuntimeException('Invalid controller');
+        }
+
+        return $controller;
     }
 }
