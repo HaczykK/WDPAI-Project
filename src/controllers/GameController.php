@@ -4,8 +4,39 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Game;
+use App\Model\GameParticipant;
+use App\Model\Pitch;
+use App\Model\User;
+use App\Repository\GameParticipantRepository;
+use App\Repository\GameRepository;
+use App\Repository\PitchRepository;
+use App\Repository\UserRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+
 final class GameController extends AppController
 {
+    private const STATUS_MESSAGES = [
+        'created' => 'Ustawka została utworzona i zapisana w bazie danych.',
+        'joined' => 'Dołączono do głównego składu ustawki!',
+        'bench' => 'Skład jest pełny — dopisano Cię na ławkę rezerwowych.',
+        'left' => 'Wypisano Cię ze składu tej ustawki.',
+    ];
+
+    private const ERROR_STATUS_MESSAGES = [
+        'already_joined' => 'Jesteś już zapisany na tę ustawkę.',
+        'not_joined' => 'Nie jesteś jeszcze zapisany na tę ustawkę.',
+        'invalid_action' => 'Nieznana akcja formularza.',
+    ];
+
+    public function __construct(
+        private UserRepository $userRepository,
+        private PitchRepository $pitchRepository,
+        private GameRepository $gameRepository,
+        private GameParticipantRepository $gameParticipantRepository,
+    ) {
+    }
     public function create(): void
     {
         $formData = $this->getDefaultCreateData();
@@ -152,14 +183,30 @@ final class GameController extends AppController
 
     public function show(int $id): void
     {
-        $games = $this->getMockGames();
+        $details = $this->gameRepository->findDetailsById($id);
 
-        if (!isset($games[$id])) {
+        if ($details === null) {
             $this->renderNotFound();
             return;
         }
 
-        $this->renderGameDetails($games[$id]);
+        $currentUser = $this->userRepository->findDefaultPlayer();
+        $participants = $this->gameParticipantRepository->findByGameId($id);
+
+        $statusKey = trim((string) ($_GET['status'] ?? ''));
+        $errorKey = trim((string) ($_GET['error'] ?? ''));
+
+        $this->renderGameDetails(
+            $this->mapDetailsToView(
+                $details['game'],
+                $details['pitch'],
+                $details['organizer'],
+                $participants,
+                (int) $currentUser->getId(),
+            ),
+            actionMessage: self::STATUS_MESSAGES[$statusKey] ?? null,
+            errorMessage: self::ERROR_STATUS_MESSAGES[$errorKey] ?? null,
+        );
     }
 
     public function join(int $id): void
@@ -243,6 +290,93 @@ final class GameController extends AppController
         $this->render('not-found', [
             'pageTitle' => 'DoGrywka - Nie znaleziono ustawki',
         ]);
+    }
+
+    /**
+     * @param list<GameParticipant> $participantModels
+     * @return array<string, mixed>
+     */
+    private function mapDetailsToView(
+        Game $game,
+        Pitch $pitch,
+        User $organizer,
+        array $participantModels,
+        int $currentUserId,
+    ): array {
+        $squadNames = [];
+        $isJoined = false;
+
+        foreach ($participantModels as $participant) {
+            if ($participant->getUserId() === $currentUserId) {
+                $isJoined = true;
+            }
+
+            if ($participant->isSquad()) {
+                $squadNames[] = $participant->getUserNickname() ?? ('Gracz #' . $participant->getUserId());
+            }
+        }
+
+        $slotsFilled = count($squadNames);
+        $slotsTotal = $game->getPlayersLimit();
+        $missingPlayers = max(0, $slotsTotal - $slotsFilled);
+        $startsAt = $game->getStartsAtDateTime();
+
+        return [
+            'id' => (int) $game->getId(),
+            'title' => $game->getTitle(),
+            'sport' => $game->getSportLabel(),
+            'location' => $pitch->getFullAddress(),
+            'facility' => $pitch->getName(),
+            'date' => $startsAt?->format('Y-m-d') ?? '',
+            'dateLabel' => $this->formatDateLabel($startsAt),
+            'time' => $startsAt?->format('H:i') ?? '18:00',
+            'duration' => $game->getDurationMinutes() . ' min',
+            'slotsFilled' => $slotsFilled,
+            'slotsTotal' => $slotsTotal,
+            'missingPlayers' => $missingPlayers,
+            'costPerPerson' => $game->getCostPerPerson(),
+            'organizer' => [
+                'initials' => $this->extractInitials($organizer->getNickname()),
+                'nickname' => $organizer->getNickname(),
+                'rank' => $organizer->getRankTitle(),
+            ],
+            'equipment' => $game->getEquipment() ?? ($pitch->getNotes() ?? ''),
+            'description' => $game->getDescription() ?? 'Brak dodatkowego opisu ustawki.',
+            'participants' => $squadNames,
+            'isJoined' => $isJoined,
+        ];
+    }
+
+    private function formatDateLabel(?DateTimeImmutable $startsAt): string
+    {
+        if ($startsAt === null) {
+            return 'Termin wkrótce';
+        }
+
+        $timezone = new DateTimeZone('Europe/Warsaw');
+        $today = (new DateTimeImmutable('today', $timezone))->format('Y-m-d');
+        $tomorrow = (new DateTimeImmutable('tomorrow', $timezone))->format('Y-m-d');
+        $dateKey = $startsAt->format('Y-m-d');
+
+        $suffix = match ($dateKey) {
+            $today => ' (Dziś)',
+            $tomorrow => ' (Jutro)',
+            default => '',
+        };
+
+        return $startsAt->format('d.m') . $suffix;
+    }
+
+    private function extractInitials(string $nickname): string
+    {
+        $parts = preg_split('/[_.\s-]+/', trim($nickname)) ?: [];
+        $parts = array_values(array_filter($parts, static fn (string $part): bool => $part !== ''));
+
+        if (count($parts) >= 2) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 1) . mb_substr($parts[1], 0, 1));
+        }
+
+        return mb_strtoupper(mb_substr(trim($nickname), 0, 2)) ?: 'GR';
     }
 
     private function getDefaultCreateData(): array

@@ -14,6 +14,7 @@ use App\Controller\SettingsController;
 use App\Database;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
+use App\Repository\PitchRepository;
 use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
@@ -58,7 +59,16 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         );
     },
-    GameController::class => static fn (): GameController => new GameController(),
+    GameController::class => static function () use ($getConnection): GameController {
+        $connection = $getConnection();
+
+        return new GameController(
+            new UserRepository($connection),
+            new PitchRepository($connection),
+            new GameRepository($connection),
+            new GameParticipantRepository($connection),
+        );
+    },
 ]);
 
 $routing->get('/', SecurityController::class, 'login');
