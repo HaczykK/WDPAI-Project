@@ -40,7 +40,15 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         );
     },
-    SettingsController::class => static fn (): SettingsController => new SettingsController(),
+    SettingsController::class => static function () use ($getConnection): SettingsController {
+        $connection = $getConnection();
+
+        return new SettingsController(
+            new UserRepository($connection),
+            new UserSettingsRepository($connection),
+            new GameParticipantRepository($connection),
+        );
+    },
     GameController::class => static fn (): GameController => new GameController(),
 ]);
 
