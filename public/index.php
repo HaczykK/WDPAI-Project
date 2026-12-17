@@ -12,6 +12,10 @@ use App\Controller\RegionController;
 use App\Controller\SecurityController;
 use App\Controller\SettingsController;
 use App\Database;
+use App\Repository\GameParticipantRepository;
+use App\Repository\StickerRepository;
+use App\Repository\UserRepository;
+use App\Repository\UserSettingsRepository;
 use App\Routing;
 
 $database = null;
@@ -26,7 +30,16 @@ $routing = new Routing([
     SecurityController::class => static fn (): SecurityController => new SecurityController(),
     RegionController::class => static fn (): RegionController => new RegionController(),
     LockerRoomController::class => static fn (): LockerRoomController => new LockerRoomController(),
-    ProfileController::class => static fn (): ProfileController => new ProfileController(),
+    ProfileController::class => static function () use ($getConnection): ProfileController {
+        $connection = $getConnection();
+
+        return new ProfileController(
+            new UserRepository($connection),
+            new UserSettingsRepository($connection),
+            new StickerRepository($connection),
+            new GameParticipantRepository($connection),
+        );
+    },
     SettingsController::class => static fn (): SettingsController => new SettingsController(),
     GameController::class => static fn (): GameController => new GameController(),
 ]);

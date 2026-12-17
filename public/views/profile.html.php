@@ -35,6 +35,8 @@
         $squadDescription = (string) ($playerData['squadDescription'] ?? '');
         $stickerList = $stickers ?? [];
         $stickerTotal = count($stickerList);
+        $stickerAvailable = (int) ($totalStickersAvailable ?? $stickerTotal);
+        $lastUnlocked = (string) ($lastUnlockedLabel ?? 'AKTYWNA KOLEKCJA');
     ?>
 
     <header class="app-header profile-top-header">
@@ -153,10 +155,10 @@
                 </div>
 
                 <div class="hall-counter-box">
-                    <span class="hall-counter-mobile">ODBLOKOWANE (<?= $stickerTotal ?>/<?= $stickerTotal ?>)</span>
+                    <span class="hall-counter-mobile">ODBLOKOWANE (<?= $stickerTotal ?>/<?= $stickerAvailable ?>)</span>
                     <div class="hall-counter-desktop">
                         <span class="hall-counter-caption">STAN KOLEKCJI</span>
-                        <strong class="hall-counter-value"><?= $stickerTotal ?> / <?= $stickerTotal ?> KOMPLET</strong>
+                        <strong class="hall-counter-value"><?= $stickerTotal ?> / <?= $stickerAvailable ?> <?= $stickerTotal >= $stickerAvailable && $stickerAvailable > 0 ? 'KOMPLET' : 'ZDOBYTE' ?></strong>
                     </div>
                 </div>
             </header>
@@ -192,7 +194,7 @@
                     <span class="hall-footer-badge" aria-hidden="true">🏅</span>
                     <span>Vlepki są stałe i przypisane do Twojego tagu w całym <?= htmlspecialchars($sector, ENT_QUOTES, 'UTF-8') ?>.</span>
                 </p>
-                <span class="hall-footer-updated">OSTATNIE ODBLOKOWANIE: 2 DNI TEMU</span>
+                <span class="hall-footer-updated">OSTATNIE ODBLOKOWANIE: <?= htmlspecialchars($lastUnlocked, ENT_QUOTES, 'UTF-8') ?></span>
             </footer>
         </section>
     </main>
