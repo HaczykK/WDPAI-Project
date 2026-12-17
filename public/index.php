@@ -29,7 +29,15 @@ $getConnection = static function () use (&$database): PDO {
 $routing = new Routing([
     DefaultController::class => static fn (): DefaultController => new DefaultController(),
     SecurityController::class => static fn (): SecurityController => new SecurityController(),
-    RegionController::class => static fn (): RegionController => new RegionController(),
+    RegionController::class => static function () use ($getConnection): RegionController {
+        $connection = $getConnection();
+
+        return new RegionController(
+            new UserRepository($connection),
+            new UserSettingsRepository($connection),
+            new GameRepository($connection),
+        );
+    },
     LockerRoomController::class => static fn (): LockerRoomController => new LockerRoomController(),
     ProfileController::class => static function () use ($getConnection): ProfileController {
         $connection = $getConnection();
