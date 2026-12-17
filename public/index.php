@@ -13,6 +13,7 @@ use App\Controller\SecurityController;
 use App\Controller\SettingsController;
 use App\Database;
 use App\Repository\GameParticipantRepository;
+use App\Repository\GameRepository;
 use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
@@ -59,7 +60,16 @@ $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/forgot-password', SecurityController::class, 'forgotPassword');
 $routing->post('/forgot-password', SecurityController::class, 'forgotPassword');
-$routing->get('/home', DefaultController::class, 'index');
+$routing->get('/home', DefaultController::class, 'index', static function () use ($getConnection): DefaultController {
+    $connection = $getConnection();
+
+    return new DefaultController(
+        new UserRepository($connection),
+        new UserSettingsRepository($connection),
+        new StickerRepository($connection),
+        new GameRepository($connection),
+    );
+});
 $routing->get('/region', RegionController::class, 'show');
 $routing->get('/locker-room', LockerRoomController::class, 'show');
 $routing->post('/locker-room', LockerRoomController::class, 'handleAction');

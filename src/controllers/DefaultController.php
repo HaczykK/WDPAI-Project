@@ -4,14 +4,77 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Game;
+use App\Model\Pitch;
+use App\Model\Sticker;
+use App\Repository\GameRepository;
+use App\Repository\StickerRepository;
+use App\Repository\UserRepository;
+use App\Repository\UserSettingsRepository;
+use DateTimeImmutable;
+use DateTimeZone;
+use LogicException;
 
 final class DefaultController extends AppController
 {
+    public function __construct(
+        private ?UserRepository $userRepository = null,
+        private ?UserSettingsRepository $userSettingsRepository = null,
+        private ?StickerRepository $stickerRepository = null,
+        private ?GameRepository $gameRepository = null,
+    ) {
+    }
+
     public function index(): void
     {
+        if (
+            $this->userRepository === null
+            || $this->userSettingsRepository === null
+            || $this->stickerRepository === null
+            || $this->gameRepository === null
+        ) {
+            throw new LogicException('Brak zależności bazodanowych dla widoku /home.');
+        }
+
+        $user = $this->userRepository->findDefaultPlayer();
+        $userId = (int) $user->getId();
+        $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
+
+        $recentStickers = $this->stickerRepository->findByUserId($userId, 4);
+        $totalUserStickers = $this->stickerRepository->countByUserId($userId);
+        $upcomingGameRows = $this->gameRepository->findUpcomingPublic();
+
+        $stickers = array_map(
+            static fn (Sticker $sticker): array => [
+                'icon' => $sticker->getIcon(),
+                'name' => $sticker->getName(),
+                'shortDesc' => $sticker->getShortDesc(),
+            ],
+            $recentStickers,
+        );
+
+        $games = array_map(
+            fn (array $row): array => $this->mapGameCard($row['game'], $row['pitch'], $row['squadCount']),
+            $upcomingGameRows,
+        );
+
         $this->render('home', [
             'pageTitle' => 'DoGrywka - Baza',
             'activeNav' => 'home',
+            'headerSubtitle' => $settings->getDistrict() . ' • ' . $settings->getSector(),
+            'player' => [
+                'nickname' => $user->getNickname(),
+                'level' => $user->getLevel(),
+                'rank' => $user->getRankTitle(),
+                'nextRank' => $user->getNextRankTitle(),
+                'currentLevelXp' => $user->getCurrentLevelXp(),
+                'xpTarget' => $user->getXpLevelTarget(),
+                'remainingXp' => $user->getRemainingXpToNextLevel(),
+                'xpPercent' => $user->getXpProgressPercent(),
+            ],
+            'stickers' => $stickers,
+            'totalUserStickers' => $totalUserStickers,
+            'games' => $games,
         ]);
     }
 
@@ -95,5 +158,53 @@ final class DefaultController extends AppController
         $this->render('not-found', [
             'pageTitle' => 'Nie znaleziono strony',
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapGameCard(Game $game, Pitch $pitch, int $squadCount): array
+    {
+        $limit = $game->getPlayersLimit();
+        $remaining = max(0, $limit - $squadCount);
+        $startsAt = $game->getStartsAtDateTime();
+
+        $slotsStatus = match (true) {
+            $remaining === 0 => 'Komplet',
+            $remaining === 1 => 'Ostatnie miejsce',
+            default => 'Brak ' . $remaining,
+        };
+
+        return [
+            'id' => (int) $game->getId(),
+            'title' => $game->getTitle(),
+            'sportLabel' => $game->getSportLabel(),
+            'datetimeAttr' => $startsAt?->format('Y-m-d\TH:i') ?? '',
+            'timeLabel' => $this->formatGameTime($startsAt),
+            'slotsRatio' => $squadCount . '/' . $limit,
+            'slotsStatus' => $slotsStatus,
+            'address' => $pitch->getFullAddress(),
+            'actionLabel' => $remaining === 0 ? 'Zobacz skład' : 'Dołącz do gry',
+        ];
+    }
+
+    private function formatGameTime(?DateTimeImmutable $startsAt): string
+    {
+        if ($startsAt === null) {
+            return 'Termin wkrótce';
+        }
+
+        $timezone = new DateTimeZone('Europe/Warsaw');
+        $today = (new DateTimeImmutable('today', $timezone))->format('Y-m-d');
+        $tomorrow = (new DateTimeImmutable('tomorrow', $timezone))->format('Y-m-d');
+        $dateKey = $startsAt->format('Y-m-d');
+
+        $suffix = match ($dateKey) {
+            $today => ' Dziś',
+            $tomorrow => ' Jutro',
+            default => '',
+        };
+
+        return $startsAt->format('d.m, H:i') . $suffix;
     }
 }

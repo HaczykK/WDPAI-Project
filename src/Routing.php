@@ -8,7 +8,7 @@ use App\Controller\AppController;
 
 final class Routing
 {
-    /** @var array<int, array{method: string, pattern: string, controller: class-string<AppController>, action: string}> */
+    /** @var array<int, array{method: string, pattern: string, controller: class-string<AppController>, action: string, factory: ?callable}> */
     private array $routes = [];
 
     /** @var array<class-string<AppController>, callable(): AppController> */
@@ -35,14 +35,22 @@ final class Routing
         $this->controllerFactories[$controllerClass] = $factory;
     }
 
-    public function get(string $path, string $controller, string $action): void
+    /**
+     * @param class-string<AppController> $controllerClass
+     * @param ?callable(): AppController $factory
+     */
+    public function get(string $path, string $controller, string $action, ?callable $factory = null): void
     {
-        $this->add('GET', $path, $controller, $action);
+        $this->add('GET', $path, $controller, $action, $factory);
     }
 
-    public function post(string $path, string $controller, string $action): void
+    /**
+     * @param class-string<AppController> $controllerClass
+     * @param ?callable(): AppController $factory
+     */
+    public function post(string $path, string $controller, string $action, ?callable $factory = null): void
     {
-        $this->add('POST', $path, $controller, $action);
+        $this->add('POST', $path, $controller, $action, $factory);
     }
 
     private function add(
@@ -50,12 +58,14 @@ final class Routing
         string $path,
         string $controller,
         string $action,
+        ?callable $factory = null,
     ): void {
         $this->routes[] = [
             'method' => $method,
             'pattern' => $this->createPattern($path),
             'controller' => $controller,
             'action' => $action,
+            'factory' => $factory,
         ];
     }
 
@@ -107,7 +117,7 @@ final class Routing
                 $parameters,
             );
 
-            $controller = $this->resolveController($route['controller']);
+            $controller = $this->resolveController($route['controller'], $route['factory']);
 
             $controller->{$route['action']}(...$parameters);
 
@@ -118,13 +128,16 @@ final class Routing
     }
 
     /**
-     * Tworzy instancję kontrolera przez zarejestrowaną fabrykę albo konstruktor bezargumentowy.
+     * Tworzy instancję kontrolera przez fabrykę trasy, fabrykę klasy albo konstruktor bezargumentowy.
      *
      * @param class-string<AppController> $controllerClass
+     * @param ?callable(): AppController $routeFactory
      */
-    private function resolveController(string $controllerClass): AppController
+    private function resolveController(string $controllerClass, ?callable $routeFactory = null): AppController
     {
-        if (isset($this->controllerFactories[$controllerClass])) {
+        if ($routeFactory !== null) {
+            $controller = $routeFactory();
+        } elseif (isset($this->controllerFactories[$controllerClass])) {
             $controller = ($this->controllerFactories[$controllerClass])();
         } else {
             if (!class_exists($controllerClass)) {
