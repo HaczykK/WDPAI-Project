@@ -37,6 +37,7 @@
         $description = (string) ($gameData['description'] ?? 'Brak opisu.');
         $participants = $gameData['participants'] ?? [];
         $isJoined = !empty($gameData['isJoined']);
+        $myStatus = (string) ($gameData['myStatus'] ?? ($isJoined ? 'squad' : ''));
         $fillPercent = $slotsTotal > 0 ? (int) round(($slotsFilled / $slotsTotal) * 100) : 0;
     ?>
 
@@ -218,7 +219,7 @@
                     <?php if ($isJoined): ?>
                         <p class="details-action-status is-joined">
                             <span aria-hidden="true">✔</span>
-                            <span>Jesteś zapisany na tę ustawkę!</span>
+                            <span><?= $myStatus === 'bench' ? 'Jesteś na ławce rezerwowych!' : 'Jesteś zapisany na tę ustawkę!' ?></span>
                         </p>
                         <a href="/locker-room" class="details-locker-link">
                             <span aria-hidden="true">👕</span>
@@ -226,17 +227,21 @@
                         </a>
                         <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form">
                             <input type="hidden" name="action" value="leave">
-                            <button type="submit" class="details-leave-btn">Wypisz się ze składu</button>
+                            <button type="submit" class="details-leave-btn"><?= $myStatus === 'bench' ? 'Wypisz się z ławki' : 'Wypisz się ze składu' ?></button>
                         </form>
                     <?php else: ?>
                         <p class="details-action-status">
-                            Wolne miejsca: <strong><?= $missingPlayers ?></strong> • Kliknij, aby zająć slot w zbiórce.
+                            <?php if ($missingPlayers > 0): ?>
+                                Wolne miejsca: <strong><?= $missingPlayers ?></strong> • Kliknij, aby zająć slot w zbiórce.
+                            <?php else: ?>
+                                Brak wolnych miejsc w składzie • Możesz zapisać się na ławkę rezerwowych.
+                            <?php endif; ?>
                         </p>
                         <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form">
                             <input type="hidden" name="action" value="join">
                             <button type="submit" class="details-join-btn">
                                 <span aria-hidden="true">⚡</span>
-                                <span>DOŁĄCZ DO SKŁADU</span>
+                                <span><?= $missingPlayers > 0 ? 'DOŁĄCZ DO SKŁADU' : 'DOŁĄCZ NA ŁAWKĘ' ?></span>
                             </button>
                         </form>
                         <a href="/locker-room" class="details-locker-link is-secondary">
