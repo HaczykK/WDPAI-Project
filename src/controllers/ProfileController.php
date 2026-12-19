@@ -48,6 +48,7 @@ final class ProfileController extends AppController
         $player = [
             'nickname' => $user->getNickname(),
             'rank' => $user->getRankTitle(),
+            'roleLabel' => $user->getRoleLabel(),
             'level' => $user->getLevel(),
             'sector' => $settings->getSector(),
             'block' => $settings->getDistrict(),

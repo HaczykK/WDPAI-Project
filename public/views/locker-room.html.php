@@ -25,6 +25,8 @@
         $gamesList = $userGames ?? [];
         $game = $activeGame ?? [];
         $activeGameId = (int) ($game['id'] ?? 0);
+        $canManage = !empty($game['canManage']);
+        $roleContextBadge = (string) ($game['roleContextBadge'] ?? 'ROLA: KAPITAN');
 
         $costPerPerson = (int) ($game['costPerPerson'] ?? 0);
         $targetAmount = (int) ($game['targetAmount'] ?? 0);
@@ -250,8 +252,10 @@
                                 $isPaid = !empty($member['paid']);
                                 $isMe = !empty($member['isMe']);
                                 $roleBadge = (string) ($member['roleBadge'] ?? '');
+                                $memberUserId = (int) ($member['userId'] ?? 0);
+                                $showPaymentToggle = $canManage && $costPerPerson > 0 && $memberUserId > 0;
                             ?>
-                            <li class="locker-squad-row<?= !$isPaid ? ' is-unpaid' : '' ?><?= $isMe ? ' is-me' : '' ?>">
+                            <li class="locker-squad-row<?= !$isPaid ? ' is-unpaid' : '' ?><?= $isMe ? ' is-me' : '' ?><?= $showPaymentToggle ? ' is-manageable' : '' ?>">
                                 <div class="squad-player-cell">
                                     <span class="squad-slot-num"><?= htmlspecialchars((string) $member['slot'], ENT_QUOTES, 'UTF-8') ?></span>
                                     <span class="squad-initials" aria-hidden="true"><?= htmlspecialchars((string) $member['initials'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -280,7 +284,18 @@
                                 </div>
 
                                 <div class="squad-action-cell">
-                                    <?php if ($isPaid): ?>
+                                    <?php if ($showPaymentToggle): ?>
+                                        <form method="POST" action="/locker-room" class="locker-payment-form">
+                                            <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
+                                            <input type="hidden" name="action" value="toggle_paid">
+                                            <input type="hidden" name="participant_user_id" value="<?= $memberUserId ?>">
+                                            <input type="hidden" name="paid" value="<?= $isPaid ? '0' : '1' ?>">
+                                            <button type="submit" class="locker-payment-btn<?= $isPaid ? ' is-undo' : '' ?>">
+                                                <span aria-hidden="true"><?= $isPaid ? '↩' : '✔' ?></span>
+                                                <span><?= $isPaid ? 'COFNIJ WPŁATĘ' : 'POTWIERDŹ WPŁATĘ' ?></span>
+                                            </button>
+                                        </form>
+                                    <?php elseif ($isPaid): ?>
                                         <span class="squad-settled-text"><?= htmlspecialchars((string) $member['actionLabel'], ENT_QUOTES, 'UTF-8') ?></span>
                                     <?php else: ?>
                                         <button
@@ -305,7 +320,7 @@
                 <section class="locker-organizer-card" aria-labelledby="locker-organizer-heading">
                     <header class="locker-side-header">
                         <h2 id="locker-organizer-heading" class="locker-side-title">ORGANIZATOR ZRZUTKI</h2>
-                        <span class="locker-role-pill">ROLA: KAPITAN</span>
+                        <span class="locker-role-pill"><?= htmlspecialchars($roleContextBadge, ENT_QUOTES, 'UTF-8') ?></span>
                     </header>
 
                     <div class="organizer-person-row">

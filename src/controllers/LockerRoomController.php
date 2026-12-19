@@ -18,6 +18,7 @@ final class LockerRoomController extends AppController
 {
     private const STATUS_MESSAGES = [
         'bench_joined' => 'Dopisano Cię na ławkę rezerwowych tej ustawki.',
+        'payment_updated' => 'Zaktualizowano status rozliczenia zrzutki w składzie.',
     ];
 
     private const ERROR_MESSAGES = [
@@ -25,6 +26,7 @@ final class LockerRoomController extends AppController
         'invalid_action' => 'Nieznana akcja formularza szatni.',
         'already_in_squad' => 'Jesteś już w głównym składzie tej ustawki — nie musisz dopisywać się do ławki rezerwowych.',
         'already_in_bench' => 'Jesteś już zapisany na ławce rezerwowych tej ustawki.',
+        'participant_not_found' => 'Nie znaleziono wskazanego gracza w tej szatni.',
     ];
 
     public function __construct(
@@ -47,6 +49,26 @@ final class LockerRoomController extends AppController
         $actionMessage = self::STATUS_MESSAGES[$statusKey] ?? null;
         $errorMessage = self::ERROR_MESSAGES[$errorKey] ?? null;
 
+        $requestedId = isset($_GET['game']) && ctype_digit((string) $_GET['game'])
+            ? (int) $_GET['game']
+            : 0;
+
+        $selectedRow = null;
+        foreach ($gameRows as $row) {
+            if ((int) $row['game']->getId() === $requestedId) {
+                $selectedRow = $row;
+                break;
+            }
+        }
+
+        if ($selectedRow === null && $requestedId > 0 && $user->isModerator()) {
+            $moderatedGame = $this->gameRepository->findDetailsById($requestedId);
+            if ($moderatedGame !== null) {
+                $selectedRow = $moderatedGame;
+                $gameRows[] = $moderatedGame;
+            }
+        }
+
         if ($gameRows === []) {
             $this->renderLockerRoom(
                 user: $user,
@@ -59,17 +81,7 @@ final class LockerRoomController extends AppController
             return;
         }
 
-        $requestedId = isset($_GET['game']) && ctype_digit((string) $_GET['game'])
-            ? (int) $_GET['game']
-            : 0;
-
-        $selectedRow = $gameRows[0];
-        foreach ($gameRows as $row) {
-            if ((int) $row['game']->getId() === $requestedId) {
-                $selectedRow = $row;
-                break;
-            }
-        }
+        $selectedRow ??= $gameRows[0];
 
         $userGames = array_map(
             fn (array $row): array => [
@@ -88,7 +100,7 @@ final class LockerRoomController extends AppController
             organizer: $selectedRow['organizer'],
             organizerBlik: $selectedRow['organizerBlik'],
             participants: $participants,
-            currentUserId: $userId,
+            currentUser: $user,
         );
 
         $this->renderLockerRoom(
@@ -118,6 +130,31 @@ final class LockerRoomController extends AppController
 
         if ($game === null) {
             header('Location: /locker-room?error=not_found', true, 303);
+            exit;
+        }
+
+        if ($action === 'toggle_paid') {
+            if (!$user->canManageGame($game->getOrganizerId())) {
+                $this->renderForbidden('Tylko organizator tej ustawki lub moderator rejonu może rozliczać zrzutki BLIK.');
+                return;
+            }
+
+            $rawParticipantId = (string) ($_POST['participant_user_id'] ?? '');
+            $rawPaid = (string) ($_POST['paid'] ?? '');
+
+            if (!ctype_digit($rawParticipantId) || !in_array($rawPaid, ['0', '1'], true)) {
+                header('Location: /locker-room?game=' . $gameId . '&error=invalid_action', true, 303);
+                exit;
+            }
+
+            $updated = $this->gameParticipantRepository->markPaid(
+                gameId: $gameId,
+                userId: (int) $rawParticipantId,
+                isPaid: $rawPaid === '1',
+            );
+
+            $query = $updated ? 'status=payment_updated' : 'error=participant_not_found';
+            header('Location: /locker-room?game=' . $gameId . '&' . $query, true, 303);
             exit;
         }
 
@@ -184,8 +221,10 @@ final class LockerRoomController extends AppController
         User $organizer,
         ?string $organizerBlik,
         array $participants,
-        int $currentUserId,
+        User $currentUser,
     ): array {
+        $currentUserId = (int) $currentUser->getId();
+        $canManage = $currentUser->canManageGame($game->getOrganizerId());
         $gameId = (int) $game->getId();
         $costPerPerson = $game->getCostPerPerson();
         $targetAmount = $costPerPerson > 0 ? $game->getTotalCost() : 0;
@@ -223,6 +262,7 @@ final class LockerRoomController extends AppController
             $isMe = $participant->getUserId() === $currentUserId;
 
             $squad[] = [
+                'userId' => $participant->getUserId(),
                 'slot' => str_pad((string) $squadSlotIndex, 2, '0', STR_PAD_LEFT),
                 'initials' => $initials,
                 'nickname' => mb_strtoupper($nickname),
@@ -251,6 +291,10 @@ final class LockerRoomController extends AppController
 
         return [
             'id' => $gameId,
+            'canManage' => $canManage,
+            'roleContextBadge' => $currentUser->isModerator() && $currentUserId !== $game->getOrganizerId()
+                ? 'TRYB MODERATORA'
+                : 'ROLA: KAPITAN',
             'code' => 'USTAWKA #' . str_pad((string) $gameId, 3, '0', STR_PAD_LEFT),
             'sportTag' => mb_strtoupper($game->getSportLabel()),
             'statusBadge' => $unpaidCount > 0 ? 'DO ROZLICZENIA!' : ($costPerPerson > 0 ? 'OPŁACONO W CAŁOŚCI' : 'ZBIÓRKA BEZPŁATNA'),

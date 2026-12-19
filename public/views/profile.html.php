@@ -21,6 +21,7 @@
         $playerData = $player ?? [];
         $nickname = (string) ($playerData['nickname'] ?? 'Kamil_10');
         $rank = (string) ($playerData['rank'] ?? 'Kierownik Orlika');
+        $roleLabel = (string) ($playerData['roleLabel'] ?? 'Gracz rejonu');
         $level = (int) ($playerData['level'] ?? 7);
         $sector = (string) ($playerData['sector'] ?? 'Sektor 04');
         $block = (string) ($playerData['block'] ?? 'Blok 14B');
@@ -43,7 +44,7 @@
         <div class="header-top">
             <div class="header-brand">
                 <h1>DOGRYWKA</h1>
-                <span class="header-subtitle profile-league-subtitle">STREET FOOTBALL LEAGUE</span>
+                <span class="header-subtitle profile-league-subtitle">ROLA: <?= htmlspecialchars(mb_strtoupper($roleLabel), ENT_QUOTES, 'UTF-8') ?></span>
             </div>
             <div class="header-actions">
                 <button type="button" class="header-btn" aria-label="Powiadomienia">

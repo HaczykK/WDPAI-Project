@@ -17,4 +17,13 @@ abstract class AppController
         extract($variables, EXTR_SKIP);
         require $templatePath;
     }
+
+    protected function renderForbidden(string $message = 'Nie masz uprawnień do wykonania tej operacji.'): void
+    {
+        http_response_code(403);
+        $this->render('forbidden', [
+            'pageTitle' => 'DoGrywka - 403 Brak uprawnień',
+            'message' => $message,
+        ]);
+    }
 }

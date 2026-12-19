@@ -3793,8 +3793,47 @@ body.auth-body {
     display: none;
 }
 
-.locker-squad-row:not(.is-unpaid) .squad-action-cell {
+.locker-squad-row:not(.is-unpaid):not(.is-manageable) .squad-action-cell {
     display: none;
+}
+
+.locker-payment-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.locker-payment-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    background-color: var(--color-accent-muted);
+    color: var(--color-accent);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--border-radius-sm);
+    font-family: inherit;
+    font-size: 0.64rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+}
+
+.locker-payment-btn:hover {
+    background-color: var(--color-surface-hover);
+    transform: translateY(-1px);
+}
+
+.locker-payment-btn.is-undo {
+    background-color: var(--color-surface-card);
+    color: var(--color-text-muted);
+    border-color: var(--color-border);
+}
+
+.locker-payment-btn.is-undo:hover {
+    color: var(--color-text);
+    border-color: var(--color-primary);
 }
 
 .locker-ping-btn {
