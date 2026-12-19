@@ -6,7 +6,7 @@ Ten plik jest przewodnikiem dla agentow AI pracujacych w tym repozytorium. Przed
 
 To edukacyjna aplikacja webowa „DoGrywka” (organizacja lokalnych ustawek sportowych, rezerwacji boisk/orlikow oraz zrzutek na obiekty) napisana w czystym PHP 8.3. Korzysta z lekkiej, samodzielnie zaimplementowanej architektury MVC, bez frameworka PHP. Aplikacja dziala w kontenerach Nginx, PHP-FPM i PostgreSQL uruchamianych przez Docker Compose.
 
-Aktualnie aplikacja obsluguje nastepujace trasy (z mockowanymi danymi w kontrolerach oraz walidacja formularzy `POST` przed podpieciem bazy):
+Aktualnie aplikacja obsluguje nastepujace trasy (glowne widoki aplikacyjne pobieraja i zapisuja dane w PostgreSQL dla tymczasowego gracza startowego `Kamil_10` ze wzorcem PRG po `POST`, natomiast formularze `SecurityController` dzialaja jeszcze z sama walidacja `POST` przed Etapem 4):
 
 - `/` oraz `/login` (`GET`, `POST`) – logowanie (`SecurityController::login`),
 - `/register` (`GET`, `POST`) – rejestracja (`SecurityController::register`),
@@ -47,8 +47,10 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z mockowanymi danymi w kontrole
 │   └── views/                 # szablony widokow (*.html.php) oraz components/nav.html.php
 ├── src/
 │   ├── controllers/           # kontrolery (AppController, DefaultController, GameController, LockerRoomController, ProfileController, RegionController, SecurityController, SettingsController)
+│   ├── Model/                 # modele domenowe (Game, GameParticipant, Pitch, Sticker, User, UserSettings)
+│   ├── Repository/            # repozytoria PDO (GameRepository, GameParticipantRepository, PitchRepository, StickerRepository, UserRepository, UserSettingsRepository)
 │   ├── Database.php           # konektor PDO (App\Database::connect) dla PostgreSQL
-│   └── Routing.php            # rejestracja i obsluga tras
+│   └── Routing.php            # rejestracja i obsluga tras (z leniwymi fabrykami DI)
 ├── .env                       # konfiguracja zmiennych srodowiskowych i portow
 ├── composer.json              # konfiguracja autoloadingu PSR-4
 ├── docker-compose.yaml        # definicje kontenerow i uslug
@@ -67,14 +69,14 @@ przegladarka
     -> public/index.php
     -> Routing
     -> Controller
-    -> Model / Repozytorium (etap PostgreSQL)
+    -> Model / Repozytorium (PostgreSQL PDO)
     -> View
-    -> odpowiedz HTML (docelowo PRG po POST)
+    -> odpowiedz HTML lub przekierowanie PRG (303) po POST
 ```
 
 ### Front Controller
 
-`public/index.php` jest jedynym punktem wejscia aplikacji. Laduje autoloader Composera, rejestruje trasy, przekazuje metode HTTP i URI do routera oraz uruchamia widok 404, gdy zadna trasa nie pasuje.
+`public/index.php` jest jedynym punktem wejscia aplikacji. Laduje autoloader Composera, definiuje leniwy provider polaczenia `Database::connect()` oraz fabryki kontrolerow z repozytoriami, rejestruje trasy, przekazuje metode HTTP i URI do routera oraz uruchamia widok 404, gdy zadna trasa nie pasuje.
 
 Nowe trasy dodawaj w tym pliku w postaci:
 
@@ -85,7 +87,7 @@ $routing->post('/game-create', GameController::class, 'store');
 
 ### Router
 
-`src/Routing.php` laczy metode HTTP i sciezke URL z publiczna metoda kontrolera. Parametry zapisane w klamrach jako `{param}` sa zamieniane na wyrazenie regularne dopasowujace cyfry (`\d+`), konwertowane na `int` i przekazywane do akcji kontrolera przez argumenty.
+`src/Routing.php` laczy metode HTTP i sciezke URL z publiczna metoda kontrolera. Parametry zapisane w klamrach jako `{param}` sa zamieniane na wyrazenie regularne dopasowujace cyfry (`\d+`), konwertowane na `int` i przekazywane do akcji kontrolera przez argumenty. Obsluguje leniwe fabryki kontrolerow (`registerFactory` / konstruktor oraz opcjonalny 4. argument w `get()`/`post()`), dzieki czemu trasy statyczne (`/faq`, `404`) nie otwieraja polaczenia z PostgreSQL.
 
 Przyklad: `/game/{id}` wywoluje `GameController::show(int $id)`.
 
@@ -104,7 +106,7 @@ Kontroler powinien byc cienki. Nie umieszczaj w nim zapytan SQL, HTML ani stylow
 
 ### Model
 
-Warstwa schematu PostgreSQL (`docker/db/01-schema.sql`, `docker/db/02-seed.sql`) oraz konektor `src/Database.php` (`App\Database::connect(): PDO`) sa juz zaimplementowane. Warstwa Modelu i repozytoriow bazodanowych w `src/Model/` i `src/Repository/` nie jest jeszcze podpieta (dane w kontrolerach sa obecnie mockowane/statyczne dla Krakowa). Nie udawaj, ze dane widoczne w widokach pochodza z bazy danych. Gdy funkcja wymaga trwalego przechowywania danych:
+Warstwa schematu PostgreSQL (`docker/db/01-schema.sql`, `docker/db/02-seed.sql`), konektor `src/Database.php` (`App\Database::connect(): PDO`) oraz modele (`src/Model/`) i repozytoria (`src/Repository/`) sa zaimplementowane i podpiete pod glowne trasy aplikacyjne (do czasu Etapu 4 z tymczasowym graczem `Kamil_10`; trasy logowania i rejestracji w `SecurityController` czekaja na Etap 4). Gdy funkcja wymaga trwalego przechowywania danych:
 
 - korzystaj z bazy PostgreSQL przez PDO (`pdo_pgsql`) i istniejacy konektor `src/Database.php` (`connect(): PDO` zasilany zmiennymi `.env` przekazanymi do `php` w `docker-compose.yaml`),
 - wydziel dedykowane klasy modelu (`src/Model/`) i repozytorium (`src/Repository/`), wstrzykujac zaleznosci z `public/index.php` zamiast tworzyc `Database` lub pisac zapytania SQL w kontrolerze,
@@ -161,12 +163,12 @@ Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leafl
    - znormalizowany (1NF, 2NF, 3NF) schemat 7 tabel w `docker/db/01-schema.sql` (`users`, `user_settings` w relacji `1:1`, `pitches`, `games`, `game_participants`, `stickers`, `user_stickers`),
    - idempotentne dane startowe dla Krakowa w `docker/db/02-seed.sql` (12 graczy z hashami `pgcrypto`, 12 rekordow ustawien, 6 obiektow sportowych, 5 ustawek z uczestnikami i 6 vlepek),
    - klasa `src/Database.php` (`App\Database::connect(): PDO`) laczaca sie przez `pdo_pgsql` ze zmiennych `.env` oraz `healthcheck` i trwaly wolumen `pg-data` w `docker-compose.yaml`.
-3. **Modele, Repozytoria (DAO), CRUD i wzorzec PRG *(kolejny etap)*:**
+3. **Modele, Repozytoria (DAO), CRUD i wzorzec PRG *(ukonczone)*:**
    - modele w `src/Model/` (`User`, `UserSettings`, `Pitch`, `Game`, `GameParticipant`, `Sticker`),
-   - lekkie wsparcie wstrzykiwania zaleznosci w `src/Routing.php` (kompozycja `Database -> Repository -> Controller` w `public/index.php`),
+   - leniwe wstrzykiwanie zaleznosci w `src/Routing.php` i `public/index.php` (kompozycja `Database -> Repository -> Controller` przez domkniecia bez otwierania polaczenia na trasach statycznych),
    - repozytoria w `src/Repository/` (`PitchRepository`, `GameRepository`, `GameParticipantRepository`, `UserRepository`, `UserSettingsRepository`, `StickerRepository`),
-   - podpiecie realnych danych z bazy pod `/home`, `/region`, `/game/{id}`, `/game-create`, `/locker-room`, `/profile`, `/settings` oraz przekierowania PRG (`header('Location: ...')`) po akcjach `POST` (z tymczasowym graczem startowym `Kamil_10` do czasu Etapu 4).
-4. **Autentykacja, sesje i role:**
+   - podpiecie realnych danych z bazy pod `/home`, `/region`, `/game/{id}`, `/game/{id}/join`, `/game-create`, `/locker-room`, `/profile`, `/settings` oraz przekierowania PRG (`303 See Other`) z whitelista kodow `?status=` / `?error=` (z tymczasowym graczem startowym `Kamil_10` do czasu Etapu 4).
+4. **Autentykacja, sesje i role *(kolejny etap)*:**
    - rejestracja do bazy (`password_hash`), logowanie (`password_verify`), obsluga `$_SESSION`, trasa `/logout`,
    - role uzytkownikow (np. gracz / organizator / moderator rejonu) i ochrona prywatnych tras przed niezalogowanymi.
 5. **Dynamiczna walidacja JS oraz `fetch` API (JSON):**
