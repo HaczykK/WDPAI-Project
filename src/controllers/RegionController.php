@@ -10,6 +10,7 @@ use App\Model\User;
 use App\Repository\GameRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
+use App\Service\AuthService;
 
 final class RegionController extends AppController
 {
@@ -17,6 +18,7 @@ final class RegionController extends AppController
     private const CENTER_LNG = 19.9165;
 
     public function __construct(
+        private AuthService $authService,
         private UserRepository $userRepository,
         private UserSettingsRepository $userSettingsRepository,
         private GameRepository $gameRepository,
@@ -25,7 +27,7 @@ final class RegionController extends AppController
 
     public function show(): void
     {
-        $user = $this->userRepository->findDefaultPlayer();
+        $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
         $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
         $moderator = $this->userRepository->findFirstByRole(User::ROLE_MODERATOR);

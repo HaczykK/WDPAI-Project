@@ -11,8 +11,8 @@ use App\Model\User;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
 use App\Repository\PitchRepository;
-use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
+use App\Service\AuthService;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -32,15 +32,17 @@ final class GameController extends AppController
     ];
 
     public function __construct(
-        private UserRepository $userRepository,
+        private AuthService $authService,
         private UserSettingsRepository $userSettingsRepository,
         private PitchRepository $pitchRepository,
         private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
     ) {
     }
+
     public function create(): void
     {
+        $user = $this->authService->requireAuthenticated();
         $formData = $this->getDefaultCreateData();
 
         $pitchParam = isset($_GET['pitch']) && ctype_digit((string) $_GET['pitch'])
@@ -57,11 +59,13 @@ final class GameController extends AppController
             }
         }
 
-        $this->renderGameCreate($formData);
+        $this->renderGameCreate($user, $formData);
     }
 
     public function store(): void
     {
+        $organizer = $this->authService->requireAuthenticated();
+
         $rawDuration = (string) ($_POST['duration'] ?? '90');
         $rawPlayers = (string) ($_POST['players_limit'] ?? '');
         $rawCost = (string) ($_POST['total_cost'] ?? '');
@@ -96,11 +100,10 @@ final class GameController extends AppController
                 $formData['duration'] = 90;
             }
 
-            $this->renderGameCreate($formData, errorMessage: $errorMessage);
+            $this->renderGameCreate($organizer, $formData, errorMessage: $errorMessage);
             return;
         }
 
-        $organizer = $this->userRepository->findDefaultPlayer();
         $organizerId = (int) $organizer->getId();
         $settings = $this->userSettingsRepository->findOrDefaultByUserId($organizerId);
 
@@ -178,11 +181,11 @@ final class GameController extends AppController
     }
 
     private function renderGameCreate(
+        User $user,
         array $formData,
         ?string $errorMessage = null,
         ?string $successMessage = null,
     ): void {
-        $user = $this->userRepository->findDefaultPlayer();
         $settings = $this->userSettingsRepository->findOrDefaultByUserId((int) $user->getId());
 
         $this->render('game-create', [
@@ -191,7 +194,7 @@ final class GameController extends AppController
             'player' => [
                 'nickname' => $user->getNickname(),
                 'level' => $user->getLevel(),
-                'blikPhone' => $settings->getBlikNumber() ?? '504 123 987',
+                'blikPhone' => $settings->getBlikNumber() ?? 'Do uzupełnienia w Ustawieniach',
             ],
             'sports' => $this->getCreateSports(),
             'formData' => $formData,
@@ -250,6 +253,7 @@ final class GameController extends AppController
 
     public function show(int $id): void
     {
+        $currentUser = $this->authService->requireAuthenticated();
         $details = $this->gameRepository->findDetailsById($id);
 
         if ($details === null) {
@@ -257,7 +261,6 @@ final class GameController extends AppController
             return;
         }
 
-        $currentUser = $this->userRepository->findDefaultPlayer();
         $participants = $this->gameParticipantRepository->findByGameId($id);
 
         $statusKey = trim((string) ($_GET['status'] ?? ''));
@@ -278,6 +281,7 @@ final class GameController extends AppController
 
     public function join(int $id): void
     {
+        $currentUser = $this->authService->requireAuthenticated();
         $game = $this->gameRepository->findById($id);
 
         if ($game === null) {
@@ -285,7 +289,6 @@ final class GameController extends AppController
             return;
         }
 
-        $currentUser = $this->userRepository->findDefaultPlayer();
         $userId = (int) $currentUser->getId();
         $action = trim((string) ($_POST['action'] ?? 'join'));
 

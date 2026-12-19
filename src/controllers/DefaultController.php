@@ -9,8 +9,8 @@ use App\Model\Pitch;
 use App\Model\Sticker;
 use App\Repository\GameRepository;
 use App\Repository\StickerRepository;
-use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
+use App\Service\AuthService;
 use DateTimeImmutable;
 use DateTimeZone;
 use LogicException;
@@ -18,7 +18,7 @@ use LogicException;
 final class DefaultController extends AppController
 {
     public function __construct(
-        private ?UserRepository $userRepository = null,
+        private ?AuthService $authService = null,
         private ?UserSettingsRepository $userSettingsRepository = null,
         private ?StickerRepository $stickerRepository = null,
         private ?GameRepository $gameRepository = null,
@@ -28,7 +28,7 @@ final class DefaultController extends AppController
     public function index(): void
     {
         if (
-            $this->userRepository === null
+            $this->authService === null
             || $this->userSettingsRepository === null
             || $this->stickerRepository === null
             || $this->gameRepository === null
@@ -36,7 +36,7 @@ final class DefaultController extends AppController
             throw new LogicException('Brak zależności bazodanowych dla widoku /home.');
         }
 
-        $user = $this->userRepository->findDefaultPlayer();
+        $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
         $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
 

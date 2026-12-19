@@ -7,15 +7,15 @@ namespace App\Controller;
 use App\Model\Sticker;
 use App\Repository\GameParticipantRepository;
 use App\Repository\StickerRepository;
-use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
+use App\Service\AuthService;
 use DateTimeImmutable;
 use DateTimeZone;
 
 final class ProfileController extends AppController
 {
     public function __construct(
-        private UserRepository $userRepository,
+        private AuthService $authService,
         private UserSettingsRepository $userSettingsRepository,
         private StickerRepository $stickerRepository,
         private GameParticipantRepository $gameParticipantRepository,
@@ -24,7 +24,7 @@ final class ProfileController extends AppController
 
     public function show(): void
     {
-        $user = $this->userRepository->findDefaultPlayer();
+        $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
         $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
         $stickerModels = $this->stickerRepository->findByUserId($userId);

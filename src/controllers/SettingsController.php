@@ -7,8 +7,8 @@ namespace App\Controller;
 use App\Model\User;
 use App\Model\UserSettings;
 use App\Repository\GameParticipantRepository;
-use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
+use App\Service\AuthService;
 
 final class SettingsController extends AppController
 {
@@ -17,7 +17,7 @@ final class SettingsController extends AppController
     ];
 
     public function __construct(
-        private UserRepository $userRepository,
+        private AuthService $authService,
         private UserSettingsRepository $userSettingsRepository,
         private GameParticipantRepository $gameParticipantRepository,
     ) {
@@ -25,7 +25,7 @@ final class SettingsController extends AppController
 
     public function show(): void
     {
-        $user = $this->userRepository->findDefaultPlayer();
+        $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
         $settingsModel = $this->userSettingsRepository->findOrDefaultByUserId($userId);
 
@@ -41,7 +41,7 @@ final class SettingsController extends AppController
 
     public function update(): void
     {
-        $user = $this->userRepository->findDefaultPlayer();
+        $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
         $existingSettings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
 
@@ -108,7 +108,7 @@ final class SettingsController extends AppController
                 'email' => $user->getEmail(),
                 'rank' => $user->getRankTitle(),
                 'level' => $user->getLevel(),
-                'badge' => strtoupper($user->getRole() === User::ROLE_PLAYER ? 'GRACZ REJONU' : $user->getRole()),
+                'badge' => mb_strtoupper($user->getRoleLabel()),
                 'liveMatches' => $liveMatches,
             ],
             'settings' => $settings,

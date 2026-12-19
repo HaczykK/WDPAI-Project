@@ -11,8 +11,8 @@ use App\Model\User;
 use App\Model\UserSettings;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
-use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
+use App\Service\AuthService;
 
 final class LockerRoomController extends AppController
 {
@@ -28,7 +28,7 @@ final class LockerRoomController extends AppController
     ];
 
     public function __construct(
-        private UserRepository $userRepository,
+        private AuthService $authService,
         private UserSettingsRepository $userSettingsRepository,
         private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
@@ -37,7 +37,7 @@ final class LockerRoomController extends AppController
 
     public function show(): void
     {
-        $user = $this->userRepository->findDefaultPlayer();
+        $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
         $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
         $gameRows = $this->gameRepository->findForUser($userId);
@@ -103,6 +103,8 @@ final class LockerRoomController extends AppController
 
     public function handleAction(): void
     {
+        $user = $this->authService->requireAuthenticated();
+
         $rawGameId = (string) ($_POST['game_id'] ?? '');
         $action = trim((string) ($_POST['action'] ?? ''));
 
@@ -124,7 +126,6 @@ final class LockerRoomController extends AppController
             exit;
         }
 
-        $user = $this->userRepository->findDefaultPlayer();
         $userId = (int) $user->getId();
         $existing = $this->gameParticipantRepository->findByGameAndUser($gameId, $userId);
 

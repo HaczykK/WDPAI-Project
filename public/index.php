@@ -49,49 +49,50 @@ $routing = new Routing([
             $getAuthService(),
         );
     },
-    RegionController::class => static function () use ($getConnection): RegionController {
+    RegionController::class => static function () use ($getConnection, $getAuthService): RegionController {
         $connection = $getConnection();
 
         return new RegionController(
+            $getAuthService(),
             new UserRepository($connection),
             new UserSettingsRepository($connection),
             new GameRepository($connection),
         );
     },
-    LockerRoomController::class => static function () use ($getConnection): LockerRoomController {
+    LockerRoomController::class => static function () use ($getConnection, $getAuthService): LockerRoomController {
         $connection = $getConnection();
 
         return new LockerRoomController(
-            new UserRepository($connection),
+            $getAuthService(),
             new UserSettingsRepository($connection),
             new GameRepository($connection),
             new GameParticipantRepository($connection),
         );
     },
-    ProfileController::class => static function () use ($getConnection): ProfileController {
+    ProfileController::class => static function () use ($getConnection, $getAuthService): ProfileController {
         $connection = $getConnection();
 
         return new ProfileController(
-            new UserRepository($connection),
+            $getAuthService(),
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             new GameParticipantRepository($connection),
         );
     },
-    SettingsController::class => static function () use ($getConnection): SettingsController {
+    SettingsController::class => static function () use ($getConnection, $getAuthService): SettingsController {
         $connection = $getConnection();
 
         return new SettingsController(
-            new UserRepository($connection),
+            $getAuthService(),
             new UserSettingsRepository($connection),
             new GameParticipantRepository($connection),
         );
     },
-    GameController::class => static function () use ($getConnection): GameController {
+    GameController::class => static function () use ($getConnection, $getAuthService): GameController {
         $connection = $getConnection();
 
         return new GameController(
-            new UserRepository($connection),
+            $getAuthService(),
             new UserSettingsRepository($connection),
             new PitchRepository($connection),
             new GameRepository($connection),
@@ -108,11 +109,11 @@ $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/forgot-password', SecurityController::class, 'forgotPassword');
 $routing->post('/forgot-password', SecurityController::class, 'forgotPassword');
-$routing->get('/home', DefaultController::class, 'index', static function () use ($getConnection): DefaultController {
+$routing->get('/home', DefaultController::class, 'index', static function () use ($getConnection, $getAuthService): DefaultController {
     $connection = $getConnection();
 
     return new DefaultController(
-        new UserRepository($connection),
+        $getAuthService(),
         new UserSettingsRepository($connection),
         new StickerRepository($connection),
         new GameRepository($connection),
