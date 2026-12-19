@@ -12,6 +12,7 @@ use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
 use App\Repository\PitchRepository;
 use App\Repository\UserRepository;
+use App\Repository\UserSettingsRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -32,6 +33,7 @@ final class GameController extends AppController
 
     public function __construct(
         private UserRepository $userRepository,
+        private UserSettingsRepository $userSettingsRepository,
         private PitchRepository $pitchRepository,
         private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
@@ -40,18 +42,19 @@ final class GameController extends AppController
     public function create(): void
     {
         $formData = $this->getDefaultCreateData();
-        $pitches = $this->getKnownPitches();
 
         $pitchParam = isset($_GET['pitch']) && ctype_digit((string) $_GET['pitch'])
             ? (int) $_GET['pitch']
             : 0;
 
-        if ($pitchParam > 0 && isset($pitches[$pitchParam])) {
-            $pitch = $pitches[$pitchParam];
-            $formData['location'] = $pitch['location'];
-            $formData['sport'] = $pitch['sport'];
-            $formData['latitude'] = $pitch['lat'];
-            $formData['longitude'] = $pitch['lng'];
+        if ($pitchParam > 0) {
+            $pitch = $this->pitchRepository->findById($pitchParam);
+            if ($pitch !== null) {
+                $formData['location'] = $pitch->getFullAddress();
+                $formData['sport'] = $pitch->getSportKey();
+                $formData['latitude'] = $pitch->getLat();
+                $formData['longitude'] = $pitch->getLng();
+            }
         }
 
         $this->renderGameCreate($formData);
@@ -97,20 +100,81 @@ final class GameController extends AppController
             return;
         }
 
-        // TODO: zapis nowej ustawki ze współrzędnymi do PostgreSQL i przekierowanie do /game/{id} w Lab 07/08
-        $perPerson = $formData['total_cost'] > 0
-            ? (int) ceil($formData['total_cost'] / $formData['players_limit'])
-            : 0;
-        $costSummary = $perPerson > 0 ? $perPerson . ' PLN / os.' : 'darmowa (0 PLN)';
+        $organizer = $this->userRepository->findDefaultPlayer();
+        $organizerId = (int) $organizer->getId();
+        $settings = $this->userSettingsRepository->findOrDefaultByUserId($organizerId);
 
-        $this->renderGameCreate(
-            $formData,
-            successMessage: sprintf(
-                'Formularz ustawki jest poprawny (%s, zrzutka: %s). Zapis do PostgreSQL podepniemy w kolejnym etapie!',
-                $formData['location'],
-                $costSummary,
-            ),
+        $timezone = new DateTimeZone('Europe/Warsaw');
+        $startsAt = DateTimeImmutable::createFromFormat(
+            'Y-m-d H:i',
+            $formData['date'] . ' ' . $formData['time'],
+            $timezone,
         );
+        $startsAtIso = $startsAt !== false
+            ? $startsAt->format('c')
+            : (new DateTimeImmutable('+1 day', $timezone))->format('c');
+
+        $title = $formData['title'] !== ''
+            ? $formData['title']
+            : Game::sportLabelFor($formData['sport']) . ' // ' . mb_substr($formData['location'], 0, 70);
+
+        $createdGame = $this->gameRepository->runInTransaction(function () use (
+            $formData,
+            $organizerId,
+            $settings,
+            $startsAtIso,
+            $title,
+        ): Game {
+            $pitch = $this->pitchRepository->findMatching($formData['location'], $formData['sport']);
+
+            if ($pitch === null) {
+                $shortBase = trim(explode(',', $formData['location'])[0] ?? $formData['location']);
+                $shortLabel = mb_strtoupper(mb_substr($shortBase !== '' ? $shortBase : 'SPOT', 0, 40));
+
+                $pitch = $this->pitchRepository->create(new Pitch(
+                    id: null,
+                    name: mb_substr($formData['location'], 0, 120),
+                    shortLabel: $shortLabel,
+                    sportKey: $formData['sport'],
+                    city: $settings->getCity(),
+                    district: $settings->getDistrict(),
+                    streetAddress: mb_substr($formData['location'], 0, 120),
+                    surface: null,
+                    hasLighting: false,
+                    notes: null,
+                    lat: (float) $formData['latitude'],
+                    lng: (float) $formData['longitude'],
+                    isFree: $formData['total_cost'] === 0,
+                ));
+            }
+
+            $game = $this->gameRepository->create(new Game(
+                id: null,
+                organizerId: $organizerId,
+                pitchId: (int) $pitch->getId(),
+                title: mb_substr($title, 0, 120),
+                sportKey: $formData['sport'],
+                startsAt: $startsAtIso,
+                durationMinutes: (int) $formData['duration'],
+                playersLimit: (int) $formData['players_limit'],
+                totalCost: (int) $formData['total_cost'],
+                visibility: $formData['visibility'],
+                description: $formData['description'] !== '' ? $formData['description'] : null,
+            ));
+
+            $this->gameParticipantRepository->addOrUpdateParticipant(
+                gameId: (int) $game->getId(),
+                userId: $organizerId,
+                status: GameParticipant::STATUS_SQUAD,
+                isPaid: true,
+                note: 'Organizator ustawki',
+            );
+
+            return $game;
+        });
+
+        header('Location: /game/' . (int) $createdGame->getId() . '?status=created', true, 303);
+        exit;
     }
 
     private function renderGameCreate(
@@ -118,13 +182,16 @@ final class GameController extends AppController
         ?string $errorMessage = null,
         ?string $successMessage = null,
     ): void {
+        $user = $this->userRepository->findDefaultPlayer();
+        $settings = $this->userSettingsRepository->findOrDefaultByUserId((int) $user->getId());
+
         $this->render('game-create', [
             'pageTitle' => 'DoGrywka - Stwórz ustawkę',
             'activeNav' => 'game-create',
             'player' => [
-                'nickname' => 'Kapi',
-                'level' => 7,
-                'blikPhone' => '504 123 987',
+                'nickname' => $user->getNickname(),
+                'level' => $user->getLevel(),
+                'blikPhone' => $settings->getBlikNumber() ?? '504 123 987',
             ],
             'sports' => $this->getCreateSports(),
             'formData' => $formData,
@@ -390,17 +457,6 @@ final class GameController extends AppController
             ['key' => 'boardgames', 'name' => 'Planszówki', 'sub' => 'RPG / Karcianki / Pub', 'tag' => 'STÓŁ', 'icon' => '🎲'],
             ['key' => 'pingpong', 'name' => 'Ping-pong', 'sub' => 'Betonowy stół / Sala', 'tag' => 'PARK', 'icon' => '🏓'],
             ['key' => 'running', 'name' => 'Bieganie / Sztafeta', 'sub' => 'Błonia / Park', 'tag' => 'REJON', 'icon' => '🏃'],
-        ];
-    }
-
-    private function getKnownPitches(): array
-    {
-        return [
-            1 => ['location' => 'Orlik przy ul. Reymonta 22, Kraków', 'sport' => 'football', 'lat' => 50.0649, 'lng' => 19.9135],
-            2 => ['location' => 'Park Jordana, Boisko B, Kraków', 'sport' => 'basketball', 'lat' => 50.0616, 'lng' => 19.9163],
-            3 => ['location' => 'Hala Błonia, al. 3 Maja 5, Kraków', 'sport' => 'volleyball', 'lat' => 50.0595, 'lng' => 19.9102],
-            4 => ['location' => 'Klubokawiarnia, ul. Czarnowiejska 42, Kraków', 'sport' => 'boardgames', 'lat' => 50.0668, 'lng' => 19.9205],
-            5 => ['location' => 'Świetlica, ul. Juliusza Lea 18, Kraków', 'sport' => 'football', 'lat' => 50.0695, 'lng' => 19.9175],
         ];
     }
 }

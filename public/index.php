@@ -64,6 +64,7 @@ $routing = new Routing([
 
         return new GameController(
             new UserRepository($connection),
+            new UserSettingsRepository($connection),
             new PitchRepository($connection),
             new GameRepository($connection),
             new GameParticipantRepository($connection),

@@ -60,6 +60,37 @@ final class GameRepository
     ) {
     }
 
+    /**
+     * Wykonuje przekazaną operację w transakcji PostgreSQL.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public function runInTransaction(callable $callback): mixed
+    {
+        $ownsTransaction = !$this->connection->inTransaction();
+        if ($ownsTransaction) {
+            $this->connection->beginTransaction();
+        }
+
+        try {
+            $result = $callback();
+
+            if ($ownsTransaction) {
+                $this->connection->commit();
+            }
+
+            return $result;
+        } catch (\Throwable $exception) {
+            if ($ownsTransaction && $this->connection->inTransaction()) {
+                $this->connection->rollBack();
+            }
+
+            throw $exception;
+        }
+    }
+
     public function findById(int $id): ?Game
     {
         $statement = $this->connection->prepare(
