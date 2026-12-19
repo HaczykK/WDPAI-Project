@@ -85,6 +85,14 @@ final class SecurityController extends AppController
         exit;
     }
 
+    public function logout(): void
+    {
+        $this->authService->logout();
+
+        header('Location: /login?status=logged_out', true, 303);
+        exit;
+    }
+
     private function validateLogin(string $login, string $password): ?string
     {
         if ($login === '') {

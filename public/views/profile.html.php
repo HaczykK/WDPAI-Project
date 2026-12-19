@@ -80,10 +80,12 @@
                                 <span aria-hidden="true">✏️</span>
                                 <span>EDYTUJ</span>
                             </a>
-                            <a href="/login" class="profile-action-btn profile-action-logout">
-                                <span aria-hidden="true">↪</span>
-                                <span>WYLOGUJ SIĘ</span>
-                            </a>
+                            <form method="POST" action="/logout" class="profile-logout-form">
+                                <button type="submit" class="profile-action-btn profile-action-logout">
+                                    <span aria-hidden="true">↪</span>
+                                    <span>WYLOGUJ SIĘ</span>
+                                </button>
+                            </form>
                         </div>
 
                         <h2 class="profile-nickname"><?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?></h2>

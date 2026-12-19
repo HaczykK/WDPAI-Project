@@ -281,14 +281,15 @@
                         <a href="/faq">Pomoc</a>
                     </div>
 
-                    <a href="/login" class="settings-logout-btn">
+                    <button type="submit" form="logout-form" class="settings-logout-btn">
                         <span aria-hidden="true">↪</span>
                         <span class="logout-mobile-text">WYLOGUJ Z TEGO TELEFONU</span>
                         <span class="logout-desktop-text">WYLOGUJ Z TEGO KONTA</span>
-                    </a>
+                    </button>
                 </div>
             </div>
         </form>
+        <form id="logout-form" method="POST" action="/logout" hidden></form>
     </main>
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
