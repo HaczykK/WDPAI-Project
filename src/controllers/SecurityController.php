@@ -16,6 +16,11 @@ final class SecurityController extends AppController
 {
     private const LOGIN_STATUS_MESSAGES = [
         'registered' => 'Konto zostało utworzone! Otrzymałeś powitalną vlepkę #01 — możesz się teraz zalogować.',
+        'logged_out' => 'Wylogowano pomyślnie. Do zobaczenia na boisku!',
+    ];
+
+    private const LOGIN_ERROR_MESSAGES = [
+        'auth_required' => 'Zaloguj się, aby uzyskać dostęp do tej strony.',
     ];
 
     public function __construct(
@@ -29,10 +34,17 @@ final class SecurityController extends AppController
     public function login(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            if ($this->authService->getCurrentUser() !== null) {
+                header('Location: /home', true, 303);
+                exit;
+            }
+
             $statusKey = trim((string) ($_GET['status'] ?? ''));
+            $errorKey = trim((string) ($_GET['error'] ?? ''));
 
             $this->render('login', [
                 'pageTitle' => 'DoGrywka - Zaloguj się',
+                'errorMessage' => self::LOGIN_ERROR_MESSAGES[$errorKey] ?? null,
                 'successMessage' => self::LOGIN_STATUS_MESSAGES[$statusKey] ?? null,
             ]);
             return;
@@ -56,12 +68,21 @@ final class SecurityController extends AppController
             return;
         }
 
-        // TODO: weryfikacja użytkownika w PostgreSQL, sesja i przekierowanie na /home w kolejnych commitach
-        $this->render('login', [
-            'pageTitle' => 'DoGrywka - Zaloguj się',
-            'successMessage' => 'Dane są poprawne! Logowanie z bazą i sesją podepniemy w kolejnym etapie.',
-            'oldInput' => $oldInput,
-        ]);
+        $user = $this->userRepository->findByLogin($login);
+
+        if ($user === null || !password_verify($password, $user->getPasswordHash())) {
+            $this->render('login', [
+                'pageTitle' => 'DoGrywka - Zaloguj się',
+                'errorMessage' => 'Nieprawidłowy e-mail/login lub hasło.',
+                'oldInput' => $oldInput,
+            ]);
+            return;
+        }
+
+        $this->authService->login($user);
+
+        header('Location: /home', true, 303);
+        exit;
     }
 
     private function validateLogin(string $login, string $password): ?string
@@ -126,6 +147,11 @@ final class SecurityController extends AppController
     public function register(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            if ($this->authService->getCurrentUser() !== null) {
+                header('Location: /home', true, 303);
+                exit;
+            }
+
             $this->render('register', [
                 'pageTitle' => 'DoGrywka - Zarejestruj się',
             ]);
