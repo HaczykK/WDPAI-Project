@@ -77,6 +77,40 @@ final class User
         return $this->role;
     }
 
+    public function isPlayer(): bool
+    {
+        return $this->role === self::ROLE_PLAYER;
+    }
+
+    public function isOrganizer(): bool
+    {
+        return $this->role === self::ROLE_ORGANIZER;
+    }
+
+    public function isModerator(): bool
+    {
+        return $this->role === self::ROLE_MODERATOR;
+    }
+
+    public function hasRole(string ...$roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
+
+    public function getRoleLabel(): string
+    {
+        return match ($this->role) {
+            self::ROLE_MODERATOR => 'Moderator rejonu',
+            self::ROLE_ORGANIZER => 'Organizator',
+            default => 'Gracz rejonu',
+        };
+    }
+
+    public function canManageGame(int $organizerId): bool
+    {
+        return $this->isModerator() || ($this->id !== null && $this->id === $organizerId);
+    }
+
     public function getLevel(): int
     {
         return $this->level;

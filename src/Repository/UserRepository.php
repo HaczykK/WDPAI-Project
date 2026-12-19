@@ -25,6 +25,37 @@ final class UserRepository
     ) {
     }
 
+    /**
+     * Wykonuje przekazaną operację w transakcji PostgreSQL.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public function runInTransaction(callable $callback): mixed
+    {
+        $ownsTransaction = !$this->connection->inTransaction();
+        if ($ownsTransaction) {
+            $this->connection->beginTransaction();
+        }
+
+        try {
+            $result = $callback();
+
+            if ($ownsTransaction) {
+                $this->connection->commit();
+            }
+
+            return $result;
+        } catch (\Throwable $exception) {
+            if ($ownsTransaction && $this->connection->inTransaction()) {
+                $this->connection->rollBack();
+            }
+
+            throw $exception;
+        }
+    }
+
     public function findById(int $id): ?User
     {
         return $this->findOneWhere('id = :value', $id, PDO::PARAM_INT);
@@ -32,12 +63,103 @@ final class UserRepository
 
     public function findByNickname(string $nickname): ?User
     {
-        return $this->findOneWhere('nickname = :value', trim($nickname), PDO::PARAM_STR);
+        return $this->findOneWhere('LOWER(nickname) = LOWER(:value)', trim($nickname), PDO::PARAM_STR);
     }
 
     public function findByEmail(string $email): ?User
     {
         return $this->findOneWhere('LOWER(email) = LOWER(:value)', trim($email), PDO::PARAM_STR);
+    }
+
+    /**
+     * Wyszukuje użytkownika po adresie e-mail lub nicku (bez rozróżniania wielkości liter).
+     */
+    public function findByLogin(string $login): ?User
+    {
+        $normalized = trim($login);
+        if ($normalized === '') {
+            return null;
+        }
+
+        $statement = $this->connection->prepare(
+            self::BASE_SELECT . ' WHERE LOWER(email) = LOWER(:email_login) OR LOWER(nickname) = LOWER(:nickname_login) LIMIT 1',
+        );
+        $statement->bindValue(':email_login', $normalized, PDO::PARAM_STR);
+        $statement->bindValue(':nickname_login', $normalized, PDO::PARAM_STR);
+        $statement->execute();
+
+        $row = $statement->fetch();
+
+        return is_array($row) ? User::fromRow($row) : null;
+    }
+
+    public function existsByNickname(string $nickname): bool
+    {
+        $statement = $this->connection->prepare(
+            'SELECT 1 FROM users WHERE LOWER(nickname) = LOWER(:nickname) LIMIT 1',
+        );
+        $statement->bindValue(':nickname', trim($nickname), PDO::PARAM_STR);
+        $statement->execute();
+
+        return $statement->fetchColumn() !== false;
+    }
+
+    public function existsByEmail(string $email): bool
+    {
+        $statement = $this->connection->prepare(
+            'SELECT 1 FROM users WHERE LOWER(email) = LOWER(:email) LIMIT 1',
+        );
+        $statement->bindValue(':email', trim($email), PDO::PARAM_STR);
+        $statement->execute();
+
+        return $statement->fetchColumn() !== false;
+    }
+
+    public function create(User $user): User
+    {
+        $statement = $this->connection->prepare(
+            'INSERT INTO users (
+                nickname,
+                email,
+                password_hash,
+                role,
+                level,
+                xp,
+                bio,
+                avatar_path
+            ) VALUES (
+                :nickname,
+                :email,
+                :password_hash,
+                :role,
+                :level,
+                :xp,
+                :bio,
+                :avatar_path
+            )
+            RETURNING id, nickname, email, password_hash, role, level, xp, bio, avatar_path, created_at, updated_at',
+        );
+
+        $bio = $user->getBio();
+        $avatarPath = $user->getAvatarPath();
+
+        $statement->bindValue(':nickname', trim($user->getNickname()), PDO::PARAM_STR);
+        $statement->bindValue(':email', mb_strtolower(trim($user->getEmail())), PDO::PARAM_STR);
+        $statement->bindValue(':password_hash', $user->getPasswordHash(), PDO::PARAM_STR);
+        $statement->bindValue(':role', $user->getRole(), PDO::PARAM_STR);
+        $statement->bindValue(':level', $user->getLevel(), PDO::PARAM_INT);
+        $statement->bindValue(':xp', $user->getXp(), PDO::PARAM_INT);
+        $statement->bindValue(':bio', $bio, $bio === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $statement->bindValue(':avatar_path', $avatarPath, $avatarPath === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+
+        $statement->execute();
+        $row = $statement->fetch();
+
+        if (!is_array($row)) {
+            throw new RuntimeException('Nie udało się utworzyć konta użytkownika w bazie danych.');
+        }
+
+        return User::fromRow($row);
     }
 
     public function findFirstByRole(string $role): ?User
