@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+use App\Model\User;
+use App\Repository\UserRepository;
+use Closure;
+use LogicException;
+
+/**
+ * Zarządza sesją PHP oraz odczytem aktualnie zalogowanego użytkownika.
+ */
+final class AuthService
+{
+    private const SESSION_USER_ID_KEY = 'auth_user_id';
+    private const SESSION_USER_ROLE_KEY = 'auth_user_role';
+
+    private ?UserRepository $userRepository = null;
+    private ?User $resolvedUser = null;
+    private bool $userResolved = false;
+
+    /**
+     * @param Closure(): UserRepository $userRepositoryProvider
+     */
+    public function __construct(
+        private Closure $userRepositoryProvider,
+    ) {
+    }
+
+    public function startSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        if (PHP_SAPI === 'cli' || headers_sent()) {
+            return;
+        }
+
+        $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path' => '/',
+            'secure' => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+
+        session_start();
+    }
+
+    public function login(User $user): void
+    {
+        $userId = $user->getId();
+        if ($userId === null || $userId <= 0) {
+            throw new LogicException('Nie można zalogować użytkownika bez zapisanego identyfikatora.');
+        }
+
+        $this->startSession();
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+
+        $_SESSION[self::SESSION_USER_ID_KEY] = $userId;
+        $_SESSION[self::SESSION_USER_ROLE_KEY] = $user->getRole();
+
+        $this->resolvedUser = $user;
+        $this->userResolved = true;
+    }
+
+    public function logout(): void
+    {
+        $this->startSession();
+
+        $_SESSION = [];
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            if (ini_get('session.use_cookies')) {
+                $params = session_get_cookie_params();
+                setcookie(
+                    session_name(),
+                    '',
+                    [
+                        'expires' => time() - 42000,
+                        'path' => (string) ($params['path'] ?? '/'),
+                        'domain' => (string) ($params['domain'] ?? ''),
+                        'secure' => (bool) ($params['secure'] ?? false),
+                        'httponly' => (bool) ($params['httponly'] ?? true),
+                        'samesite' => (string) ($params['samesite'] ?? 'Lax'),
+                    ],
+                );
+            }
+
+            session_destroy();
+        }
+
+        $this->resolvedUser = null;
+        $this->userResolved = false;
+    }
+
+    public function getUserId(): ?int
+    {
+        $this->startSession();
+
+        $rawId = $_SESSION[self::SESSION_USER_ID_KEY] ?? null;
+        if (is_int($rawId) && $rawId > 0) {
+            return $rawId;
+        }
+
+        if (is_string($rawId) && ctype_digit($rawId) && (int) $rawId > 0) {
+            return (int) $rawId;
+        }
+
+        return null;
+    }
+
+    public function getUserRole(): ?string
+    {
+        $this->startSession();
+
+        $role = $_SESSION[self::SESSION_USER_ROLE_KEY] ?? null;
+
+        return is_string($role) && $role !== '' ? $role : null;
+    }
+
+    public function isAuthenticated(): bool
+    {
+        return $this->getUserId() !== null;
+    }
+
+    public function getCurrentUser(): ?User
+    {
+        if ($this->userResolved) {
+            return $this->resolvedUser;
+        }
+
+        $userId = $this->getUserId();
+        if ($userId === null) {
+            $this->resolvedUser = null;
+            $this->userResolved = true;
+
+            return null;
+        }
+
+        $user = $this->resolveUserRepository()->findById($userId);
+        if ($user === null) {
+            $this->logout();
+
+            return null;
+        }
+
+        $_SESSION[self::SESSION_USER_ROLE_KEY] = $user->getRole();
+        $this->resolvedUser = $user;
+        $this->userResolved = true;
+
+        return $user;
+    }
+
+    /**
+     * Wymaga aktywnej sesji; niezalogowanych przekierowuje na ekran logowania (PRG 303).
+     */
+    public function requireAuthenticated(): User
+    {
+        $user = $this->getCurrentUser();
+        if ($user !== null) {
+            return $user;
+        }
+
+        header('Location: /login?error=auth_required', true, 303);
+        exit;
+    }
+
+    public function hasRole(string ...$roles): bool
+    {
+        $user = $this->getCurrentUser();
+
+        return $user !== null && $user->hasRole(...$roles);
+    }
+
+    private function resolveUserRepository(): UserRepository
+    {
+        $this->userRepository ??= ($this->userRepositoryProvider)();
+
+        return $this->userRepository;
+    }
+}

@@ -19,12 +19,22 @@ use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Routing;
+use App\Service\AuthService;
 
 $database = null;
 $getConnection = static function () use (&$database): PDO {
     $database ??= new Database();
 
     return $database->connect();
+};
+
+$authService = null;
+$getAuthService = static function () use (&$authService, $getConnection): AuthService {
+    $authService ??= new AuthService(
+        static fn (): UserRepository => new UserRepository($getConnection()),
+    );
+
+    return $authService;
 };
 
 $routing = new Routing([
