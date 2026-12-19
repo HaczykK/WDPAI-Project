@@ -73,6 +73,13 @@
     </header>
 
     <main class="home-layout">
+        <?php if (!empty($statusMessage)): ?>
+            <div class="auth-alert auth-alert-success" role="status">
+                <span class="alert-icon" aria-hidden="true">✔</span>
+                <span class="alert-message"><?= htmlspecialchars((string) $statusMessage, ENT_QUOTES, 'UTF-8') ?></span>
+            </div>
+        <?php endif; ?>
+
         <!-- Sekcja 1: Zdobyte vlepki -->
         <section class="stickers-section">
             <div class="section-header">

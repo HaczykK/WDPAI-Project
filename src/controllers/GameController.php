@@ -272,11 +272,32 @@ final class GameController extends AppController
                 $details['pitch'],
                 $details['organizer'],
                 $participants,
-                (int) $currentUser->getId(),
+                $currentUser,
             ),
             actionMessage: self::STATUS_MESSAGES[$statusKey] ?? null,
             errorMessage: self::ERROR_STATUS_MESSAGES[$errorKey] ?? null,
         );
+    }
+
+    public function delete(int $id): void
+    {
+        $currentUser = $this->authService->requireAuthenticated();
+        $game = $this->gameRepository->findById($id);
+
+        if ($game === null) {
+            $this->renderNotFound();
+            return;
+        }
+
+        if (!$currentUser->canManageGame($game->getOrganizerId())) {
+            $this->renderForbidden('Tylko organizator tej ustawki lub moderator rejonu może ją odwołać lub usunąć.');
+            return;
+        }
+
+        $this->gameRepository->delete($id);
+
+        header('Location: /home?status=game_deleted', true, 303);
+        exit;
     }
 
     public function join(int $id): void
@@ -352,8 +373,11 @@ final class GameController extends AppController
         Pitch $pitch,
         User $organizer,
         array $participantModels,
-        int $currentUserId,
+        User $currentUser,
     ): array {
+        $currentUserId = (int) $currentUser->getId();
+        $canManage = $currentUser->canManageGame($game->getOrganizerId());
+        $isModeratorAction = $currentUser->isModerator() && $currentUserId !== $game->getOrganizerId();
         $squadNames = [];
         $isJoined = false;
         $myStatus = null;
@@ -398,6 +422,8 @@ final class GameController extends AppController
             'participants' => $squadNames,
             'isJoined' => $isJoined,
             'myStatus' => $myStatus,
+            'canManage' => $canManage,
+            'isModeratorAction' => $isModeratorAction,
         ];
     }
 

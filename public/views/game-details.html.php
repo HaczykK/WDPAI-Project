@@ -38,6 +38,8 @@
         $participants = $gameData['participants'] ?? [];
         $isJoined = !empty($gameData['isJoined']);
         $myStatus = (string) ($gameData['myStatus'] ?? ($isJoined ? 'squad' : ''));
+        $canManage = !empty($gameData['canManage']);
+        $isModeratorAction = !empty($gameData['isModeratorAction']);
         $fillPercent = $slotsTotal > 0 ? (int) round(($slotsFilled / $slotsTotal) * 100) : 0;
     ?>
 
@@ -221,7 +223,7 @@
                             <span aria-hidden="true">✔</span>
                             <span><?= $myStatus === 'bench' ? 'Jesteś na ławce rezerwowych!' : 'Jesteś zapisany na tę ustawkę!' ?></span>
                         </p>
-                        <a href="/locker-room" class="details-locker-link">
+                        <a href="/locker-room?game=<?= $gameId ?>" class="details-locker-link">
                             <span aria-hidden="true">👕</span>
                             <span>OTWÓRZ SZATNIĘ I SKŁADKI</span>
                         </a>
@@ -244,12 +246,36 @@
                                 <span><?= $missingPlayers > 0 ? 'DOŁĄCZ DO SKŁADU' : 'DOŁĄCZ NA ŁAWKĘ' ?></span>
                             </button>
                         </form>
-                        <a href="/locker-room" class="details-locker-link is-secondary">
+                        <a href="/locker-room?game=<?= $gameId ?>" class="details-locker-link is-secondary">
                             <span aria-hidden="true">👕</span>
                             <span>PODGLĄD SZATNI</span>
                         </a>
                     <?php endif; ?>
                 </section>
+
+                <?php if ($canManage): ?>
+                    <section class="details-manage-card" aria-labelledby="details-manage-heading">
+                        <h3 id="details-manage-heading" class="details-side-overline">
+                            <?= $isModeratorAction ? 'MODERACJA REJONU' : 'ZARZĄDZANIE USTAWKĄ' ?>
+                        </h3>
+                        <p class="details-manage-note">
+                            <?= $isModeratorAction
+                                ? 'Jako moderator rejonu możesz usunąć fałszywą lub nieaktualną ustawkę.'
+                                : 'Jako organizator tej zbiórki możesz ją odwołać i trwale usunąć.' ?>
+                        </p>
+                        <form
+                            method="POST"
+                            action="/game/<?= $gameId ?>/delete"
+                            class="details-join-form"
+                            onsubmit="return confirm('Czy na pewno chcesz trwale usunąć tę ustawkę?');"
+                        >
+                            <button type="submit" class="details-delete-btn">
+                                <span aria-hidden="true">🗑️</span>
+                                <span><?= $isModeratorAction ? 'USUŃ USTAWKĘ (MODERACJA)' : 'ODWOŁAJ I USUŃ USTAWKĘ' ?></span>
+                            </button>
+                        </form>
+                    </section>
+                <?php endif; ?>
             </aside>
         </div>
     </main>

@@ -129,6 +129,7 @@ $routing->get('/game-create', GameController::class, 'create');
 $routing->post('/game-create', GameController::class, 'store');
 $routing->get('/game/{id}', GameController::class, 'show');
 $routing->post('/game/{id}/join', GameController::class, 'join');
+$routing->post('/game/{id}/delete', GameController::class, 'delete');
 $routing->get('/faq', DefaultController::class, 'faq');
 
 $routeFound = $routing->dispatch(

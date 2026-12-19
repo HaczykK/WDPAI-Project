@@ -287,6 +287,15 @@ final class GameRepository
         return is_array($row) ? Game::fromRow($row) : $game;
     }
 
+    public function delete(int $id): bool
+    {
+        $statement = $this->connection->prepare('DELETE FROM games WHERE id = :id');
+        $statement->bindValue(':id', $id, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
     /**
      * @param array<string, mixed> $row
      * @return array{

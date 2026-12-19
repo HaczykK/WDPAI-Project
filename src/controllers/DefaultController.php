@@ -17,6 +17,10 @@ use LogicException;
 
 final class DefaultController extends AppController
 {
+    private const STATUS_MESSAGES = [
+        'game_deleted' => 'Ustawka została odwołana i usunięta z bazy danych.',
+    ];
+
     public function __construct(
         private ?AuthService $authService = null,
         private ?UserSettingsRepository $userSettingsRepository = null,
@@ -58,10 +62,13 @@ final class DefaultController extends AppController
             $upcomingGameRows,
         );
 
+        $statusKey = trim((string) ($_GET['status'] ?? ''));
+
         $this->render('home', [
             'pageTitle' => 'DoGrywka - Baza',
             'activeNav' => 'home',
             'headerSubtitle' => $settings->getDistrict() . ' • ' . $settings->getSector(),
+            'statusMessage' => self::STATUS_MESSAGES[$statusKey] ?? null,
             'player' => [
                 'nickname' => $user->getNickname(),
                 'level' => $user->getLevel(),
