@@ -4,76 +4,156 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Game;
+use App\Model\GameParticipant;
+use App\Model\Pitch;
+use App\Model\User;
+use App\Model\UserSettings;
+use App\Repository\GameParticipantRepository;
+use App\Repository\GameRepository;
+use App\Repository\UserRepository;
+use App\Repository\UserSettingsRepository;
+
 final class LockerRoomController extends AppController
 {
+    private const STATUS_MESSAGES = [
+        'bench_joined' => 'Dopisano Cię na ławkę rezerwowych tej ustawki.',
+    ];
+
+    private const ERROR_MESSAGES = [
+        'not_found' => 'Nie znaleziono wskazanej szatni.',
+        'invalid_action' => 'Nieznana akcja formularza szatni.',
+        'already_in_squad' => 'Jesteś już w głównym składzie tej ustawki — nie musisz dopisywać się do ławki rezerwowych.',
+        'already_in_bench' => 'Jesteś już zapisany na ławce rezerwowych tej ustawki.',
+    ];
+
+    public function __construct(
+        private UserRepository $userRepository,
+        private UserSettingsRepository $userSettingsRepository,
+        private GameRepository $gameRepository,
+        private GameParticipantRepository $gameParticipantRepository,
+    ) {
+    }
+
     public function show(): void
     {
-        $games = $this->getMockUserGames();
+        $user = $this->userRepository->findDefaultPlayer();
+        $userId = (int) $user->getId();
+        $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
+        $gameRows = $this->gameRepository->findForUser($userId);
+
+        $statusKey = trim((string) ($_GET['status'] ?? ''));
+        $errorKey = trim((string) ($_GET['error'] ?? ''));
+        $actionMessage = self::STATUS_MESSAGES[$statusKey] ?? null;
+        $errorMessage = self::ERROR_MESSAGES[$errorKey] ?? null;
+
+        if ($gameRows === []) {
+            $this->renderLockerRoom(
+                user: $user,
+                settings: $settings,
+                userGames: [],
+                activeGame: [],
+                actionMessage: $actionMessage,
+                errorMessage: $errorMessage,
+            );
+            return;
+        }
+
         $requestedId = isset($_GET['game']) && ctype_digit((string) $_GET['game'])
             ? (int) $_GET['game']
-            : 48;
+            : 0;
 
-        $activeGame = $games[$requestedId] ?? reset($games);
-        $this->renderLockerRoom($games, $activeGame);
+        $selectedRow = $gameRows[0];
+        foreach ($gameRows as $row) {
+            if ((int) $row['game']->getId() === $requestedId) {
+                $selectedRow = $row;
+                break;
+            }
+        }
+
+        $userGames = array_map(
+            fn (array $row): array => [
+                'id' => (int) $row['game']->getId(),
+                'shortLabel' => $this->formatShortTabLabel($row['game'], $row['pitch']),
+            ],
+            $gameRows,
+        );
+
+        $activeGameId = (int) $selectedRow['game']->getId();
+        $participants = $this->gameParticipantRepository->findByGameId($activeGameId);
+
+        $activeGame = $this->buildActiveGameData(
+            game: $selectedRow['game'],
+            pitch: $selectedRow['pitch'],
+            organizer: $selectedRow['organizer'],
+            organizerBlik: $selectedRow['organizerBlik'],
+            participants: $participants,
+            currentUserId: $userId,
+        );
+
+        $this->renderLockerRoom(
+            user: $user,
+            settings: $settings,
+            userGames: $userGames,
+            activeGame: $activeGame,
+            actionMessage: $actionMessage,
+            errorMessage: $errorMessage,
+        );
     }
 
     public function handleAction(): void
     {
-        $games = $this->getMockUserGames();
         $rawGameId = (string) ($_POST['game_id'] ?? '');
         $action = trim((string) ($_POST['action'] ?? ''));
 
-        if (!ctype_digit($rawGameId) || !isset($games[(int) $rawGameId])) {
-            $fallbackGame = reset($games);
-            $this->renderLockerRoom(
-                $games,
-                $fallbackGame,
-                errorMessage: 'Nie znaleziono wskazanej szatni.',
-            );
-            return;
+        if (!ctype_digit($rawGameId)) {
+            header('Location: /locker-room?error=not_found', true, 303);
+            exit;
         }
 
-        $activeGame = $games[(int) $rawGameId];
+        $gameId = (int) $rawGameId;
+        $game = $this->gameRepository->findById($gameId);
+
+        if ($game === null) {
+            header('Location: /locker-room?error=not_found', true, 303);
+            exit;
+        }
 
         if ($action !== 'join_bench') {
-            $this->renderLockerRoom(
-                $games,
-                $activeGame,
-                errorMessage: 'Nieznana akcja formularza szatni.',
-            );
-            return;
+            header('Location: /locker-room?game=' . $gameId . '&error=invalid_action', true, 303);
+            exit;
         }
 
-        if ($this->isPlayerInSquad($activeGame['squad'] ?? [])) {
-            $this->renderLockerRoom(
-                $games,
-                $activeGame,
-                errorMessage: 'Jesteś już w głównym składzie tej ustawki — nie musisz dopisywać się do ławki rezerwowych.',
-            );
-            return;
+        $user = $this->userRepository->findDefaultPlayer();
+        $userId = (int) $user->getId();
+        $existing = $this->gameParticipantRepository->findByGameAndUser($gameId, $userId);
+
+        if ($existing !== null) {
+            $errorCode = $existing->isSquad() ? 'already_in_squad' : 'already_in_bench';
+            header('Location: /locker-room?game=' . $gameId . '&error=' . $errorCode, true, 303);
+            exit;
         }
 
-        // TODO: zapis zgłoszenia na ławkę rezerwowych w PostgreSQL w etapie bazy danych
-        $this->renderLockerRoom(
-            $games,
-            $activeGame,
-            actionMessage: 'Zgłoszenie na ławkę rezerwowych jest poprawne! Zapis w bazie podepniemy w kolejnym etapie.',
+        $this->gameParticipantRepository->joinGame(
+            gameId: $gameId,
+            userId: $userId,
+            playersLimit: $game->getPlayersLimit(),
+            note: 'Zgłoszony na rezerwę z poziomu Szatni',
+            forcedStatus: GameParticipant::STATUS_BENCH,
         );
+
+        header('Location: /locker-room?game=' . $gameId . '&status=bench_joined', true, 303);
+        exit;
     }
 
-    private function isPlayerInSquad(array $squad): bool
-    {
-        foreach ($squad as $member) {
-            if (!empty($member['isMe'])) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
+    /**
+     * @param list<array{id: int, shortLabel: string}> $userGames
+     * @param array<string, mixed> $activeGame
+     */
     private function renderLockerRoom(
-        array $games,
+        User $user,
+        UserSettings $settings,
+        array $userGames,
         array $activeGame,
         ?string $actionMessage = null,
         ?string $errorMessage = null,
@@ -82,110 +162,178 @@ final class LockerRoomController extends AppController
             'pageTitle' => 'DoGrywka - Szatnia',
             'activeNav' => 'locker-room',
             'player' => [
-                'nickname' => 'Kapi',
-                'level' => 7,
-                'sector' => 'WARSZAWA // SEKTOR 04',
+                'nickname' => $user->getNickname(),
+                'level' => $user->getLevel(),
+                'sector' => mb_strtoupper($settings->getCity() . ' // ' . $settings->getSector()),
             ],
-            'userGames' => array_values($games),
+            'userGames' => $userGames,
             'activeGame' => $activeGame,
             'actionMessage' => $actionMessage,
             'errorMessage' => $errorMessage,
         ]);
     }
 
-    private function getMockUserGames(): array
-    {
+    /**
+     * @param list<GameParticipant> $participants
+     * @return array<string, mixed>
+     */
+    private function buildActiveGameData(
+        Game $game,
+        Pitch $pitch,
+        User $organizer,
+        ?string $organizerBlik,
+        array $participants,
+        int $currentUserId,
+    ): array {
+        $gameId = (int) $game->getId();
+        $costPerPerson = $game->getCostPerPerson();
+        $targetAmount = $costPerPerson > 0 ? $game->getTotalCost() : 0;
+
+        $squad = [];
+        $bench = [];
+        $paidCount = 0;
+        $unpaidCount = 0;
+        $squadSlotIndex = 1;
+        $benchIndex = 1;
+
+        foreach ($participants as $participant) {
+            $nickname = $participant->getUserNickname() ?? ('Gracz #' . $participant->getUserId());
+            $initials = $this->extractInitials($nickname);
+
+            if ($participant->isBench()) {
+                $bench[] = [
+                    'code' => '#R' . $benchIndex,
+                    'initials' => $initials,
+                    'nickname' => mb_strtoupper($nickname),
+                    'note' => $participant->getNote() ?? ($benchIndex . '. w kolejce na ławce rezerwowych'),
+                ];
+                $benchIndex++;
+                continue;
+            }
+
+            $isPaid = $costPerPerson === 0 || $participant->isPaid();
+            if ($isPaid) {
+                $paidCount++;
+            } else {
+                $unpaidCount++;
+            }
+
+            $isOrganizer = $participant->getUserId() === $game->getOrganizerId();
+            $isMe = $participant->getUserId() === $currentUserId;
+
+            $squad[] = [
+                'slot' => str_pad((string) $squadSlotIndex, 2, '0', STR_PAD_LEFT),
+                'initials' => $initials,
+                'nickname' => mb_strtoupper($nickname),
+                'isMe' => $isMe,
+                'roleBadge' => $isOrganizer ? 'KAPITAN' : '',
+                'paid' => $isPaid,
+                'statusLabel' => $costPerPerson > 0
+                    ? ($isPaid ? 'OPŁACONE' : 'CZEKA (' . $costPerPerson . ' PLN)')
+                    : 'OBECNY',
+                'note' => $participant->getNote() ?? ($isPaid ? 'Potwierdzony w składzie' : 'Czeka na rozliczenie'),
+                'actionLabel' => $isPaid ? ($isMe ? 'POTWIERDZONE' : 'ROZLICZONY') : 'PINGNIJ',
+            ];
+            $squadSlotIndex++;
+        }
+
+        $slotsFilled = count($squad);
+        $slotsTotal = $game->getPlayersLimit();
+        $collectedAmount = $costPerPerson > 0 ? min($targetAmount, $paidCount * $costPerPerson) : 0;
+        $missingAmount = max(0, $targetAmount - $collectedAmount);
+        $progressPercent = $targetAmount > 0
+            ? (int) min(100, round(($collectedAmount / $targetAmount) * 100))
+            : 100;
+
+        $startsAt = $game->getStartsAtDateTime();
+        $timePrefix = $startsAt !== null ? mb_strtoupper($startsAt->format('d.m H:i')) . ' • ' : '';
+
         return [
-            48 => [
-                'id' => 48,
-                'code' => 'USTAWKA #048',
-                'sportTag' => 'KLATKA',
-                'statusBadge' => 'DO ROZLICZENIA!',
-                'alertBanner' => 'Zbiórka zamyka się dziś o 18:00. Hala opłacona z góry na recepcji OSiR!',
-                'reservationCode' => 'REZERWACJA OSIR #488291 POTWIERDZONA',
-                'title' => 'CZWARTEK 20:00 • HALA OSIR ARENA',
-                'shortLabel' => 'Czw 20:00 • Hala OSiR',
-                'location' => 'Parkiet B, Sektor Północ (Rezerwacja #488)',
-                'costPerPerson' => 14,
-                'targetAmount' => 140,
-                'collectedAmount' => 105,
-                'missingAmount' => 35,
-                'progressPercent' => 75,
-                'slotsFilled' => 10,
-                'slotsTotal' => 10,
-                'paidCount' => 8,
-                'unpaidCount' => 2,
-                'deadline' => '18:00',
-                'organizer' => [
-                    'initials' => 'SK',
-                    'nickname' => 'SEBA_KAPITAN',
-                    'role' => 'GOSPODARZ SZATNI • ZBIÓRKA KASY',
-                    'note' => 'Wysyłajcie z dopiskiem: OSIR CZWARTEK + NICK. O 18:00 przelewam całość na konto hali.',
-                    'blikPhone' => '601 982 344',
-                ],
-                'squad' => [
-                    ['slot' => '01', 'initials' => 'SK', 'nickname' => 'SEBA_KAPITAN', 'roleBadge' => 'KAPITAN', 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'Wpłacono (Gospodarz kasy)', 'actionLabel' => 'ROZLICZONY'],
-                    ['slot' => '02', 'initials' => 'KA', 'nickname' => 'KAPI', 'isMe' => true, 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'BLIK wczoraj o 21:40', 'actionLabel' => 'POTWIERDZONE'],
-                    ['slot' => '03', 'initials' => 'KB', 'nickname' => 'KRYSTIAN_BRAMKA', 'paid' => false, 'statusLabel' => 'CZEKA (14 PLN)', 'note' => 'Brak wpłaty! Ostatnie przypomnienie 2h temu', 'actionLabel' => 'PINGNIJ'],
-                    ['slot' => '04', 'initials' => 'ML', 'nickname' => 'MATEUSZ_L89', 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'Przelew natychmiastowy • 12:10', 'actionLabel' => 'ROZLICZONY'],
-                    ['slot' => '05', 'initials' => 'DZ', 'nickname' => 'DZIELNICOWY_99', 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'Gotówka u Seby przed halą', 'actionLabel' => 'ROZLICZONY'],
-                    ['slot' => '06', 'initials' => 'RS', 'nickname' => 'ROGAL_SKRZYDŁO', 'paid' => false, 'statusLabel' => 'CZEKA (14 PLN)', 'note' => 'Czeka na wypłatę • Przypomnij mu!', 'actionLabel' => 'PINGNIJ'],
-                    ['slot' => '07', 'initials' => 'PT', 'nickname' => 'PIOTREK_TURBO', 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'BLIK • 14:20', 'actionLabel' => 'ROZLICZONY'],
-                    ['slot' => '08', 'initials' => 'CS', 'nickname' => 'CHUDI_STREET', 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'BLIK • Wczoraj 19:28', 'actionLabel' => 'ROZLICZONY'],
-                    ['slot' => '09', 'initials' => 'BD', 'nickname' => 'BARTAS_DEF', 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'BLIK • Dziś 07:42', 'actionLabel' => 'ROZLICZONY'],
-                    ['slot' => '10', 'initials' => 'WS', 'nickname' => 'WOJTEK_SNAJPER', 'paid' => true, 'statusLabel' => 'OPŁACONE', 'note' => 'BLIK • Dziś 10:03', 'actionLabel' => 'ROZLICZONY'],
-                ],
-                'bench' => [
-                    ['code' => '#R1', 'initials' => 'TW', 'nickname' => 'TOMEK_WARIAT', 'note' => '1. w kolejce • Czeka na zwolnienie miejsca (1h)'],
-                    ['code' => '#R2', 'initials' => 'KO', 'nickname' => 'KACPER_ORLIK', 'note' => '2. w kolejce • Gotowy do wlotu na halę'],
-                ],
-                'rules' => [
-                    ['title' => 'Zasada 24h przed meczem', 'desc' => 'Odwołanie obecności poniżej 24h przed meczem wymaga pokrycia 14 PLN lub znalezienia zastępcy z ławki.'],
-                    ['title' => 'Buty na halę (jasna podeszwa)', 'desc' => 'Zmiana obuwia obowiązkowa w strefie szatni przed wejściem na parkiet (non-marking).'],
-                    ['title' => 'Termin kasy (do 18:00)', 'desc' => 'Brak zrzutki do godz. 18:00 oznacza oddanie miejsca pierwszemu chętnemu z ławki rezerwowych.'],
-                ],
+            'id' => $gameId,
+            'code' => 'USTAWKA #' . str_pad((string) $gameId, 3, '0', STR_PAD_LEFT),
+            'sportTag' => mb_strtoupper($game->getSportLabel()),
+            'statusBadge' => $unpaidCount > 0 ? 'DO ROZLICZENIA!' : ($costPerPerson > 0 ? 'OPŁACONO W CAŁOŚCI' : 'ZBIÓRKA BEZPŁATNA'),
+            'alertBanner' => $game->getAlertBanner(),
+            'reservationCode' => $game->getReservationCode() ?? ('USTAWKA #' . $gameId),
+            'title' => $timePrefix . mb_strtoupper($game->getTitle()),
+            'shortLabel' => $this->formatShortTabLabel($game, $pitch),
+            'location' => $pitch->getName() . ' (' . $pitch->getFullAddress() . ')',
+            'costPerPerson' => $costPerPerson,
+            'targetAmount' => $targetAmount,
+            'collectedAmount' => $collectedAmount,
+            'missingAmount' => $missingAmount,
+            'progressPercent' => $progressPercent,
+            'slotsFilled' => $slotsFilled,
+            'slotsTotal' => $slotsTotal,
+            'paidCount' => $paidCount,
+            'unpaidCount' => $unpaidCount,
+            'organizer' => [
+                'initials' => $this->extractInitials($organizer->getNickname()),
+                'nickname' => mb_strtoupper($organizer->getNickname()),
+                'role' => $costPerPerson > 0 ? 'GOSPODARZ SZATNI • ZBIÓRKA KASY' : 'ORGANIZATOR ZBIÓRKI',
+                'note' => $game->getOrganizerNote()
+                    ?? ($game->getDescription() ?? 'Zbiórka na obiekcie 15 minut przed rozpoczęciem gry.'),
+                'blikPhone' => $costPerPerson > 0
+                    ? ($organizerBlik ?? 'Do uzgodnienia w szatni')
+                    : 'Brak zrzutki (0 PLN)',
             ],
-            52 => [
-                'id' => 52,
-                'code' => 'USTAWKA #052',
-                'sportTag' => 'ORLIK 6v6',
-                'statusBadge' => 'OPŁACONO W CAŁOŚCI',
-                'alertBanner' => 'Oświetlenie opłacone! Zbiórka pod bramką wejściową 15 minut przed startem.',
-                'reservationCode' => 'REZERWACJA ORLIK #51204 POTWIERDZONA',
-                'title' => 'SOBOTA 11:00 • ORLIK UL. REYMONTA',
-                'shortLabel' => 'Sob 11:00 • Orlik Reymonta',
-                'location' => 'Orlik przy ul. Reymonta 22, Boisko A',
-                'costPerPerson' => 0,
-                'targetAmount' => 0,
-                'collectedAmount' => 0,
-                'missingAmount' => 0,
-                'progressPercent' => 100,
-                'slotsFilled' => 11,
-                'slotsTotal' => 12,
-                'paidCount' => 11,
-                'unpaidCount' => 0,
-                'deadline' => 'Sob 10:45',
-                'organizer' => [
-                    'initials' => 'KA',
-                    'nickname' => 'KAPI',
-                    'role' => 'ORGANIZATOR ZBIÓRKI',
-                    'note' => 'Orlik darmowy z rezerwacji miejskiej – zabieramy po dwie koszulki (jasną i ciemną).',
-                    'blikPhone' => 'Brak zrzutki (0 PLN)',
-                ],
-                'squad' => [
-                    ['slot' => '01', 'initials' => 'KA', 'nickname' => 'KAPI', 'isMe' => true, 'roleBadge' => 'KAPITAN', 'paid' => true, 'statusLabel' => 'OBECNY', 'note' => 'Organizator • Ma piłkę i znaczniki', 'actionLabel' => 'POTWIERDZONE'],
-                    ['slot' => '02', 'initials' => 'SK', 'nickname' => 'SEBA_KAPITAN', 'paid' => true, 'statusLabel' => 'OBECNY', 'note' => 'Potwierdzony na zbiórce', 'actionLabel' => 'POTWIERDZONE'],
-                    ['slot' => '03', 'initials' => 'PT', 'nickname' => 'PIOTREK_TURBO', 'paid' => true, 'statusLabel' => 'OBECNY', 'note' => 'Potwierdzony wczoraj', 'actionLabel' => 'POTWIERDZONE'],
-                    ['slot' => '04', 'initials' => 'ML', 'nickname' => 'MATEUSZ_L89', 'paid' => true, 'statusLabel' => 'OBECNY', 'note' => 'Potwierdzony dzisiaj', 'actionLabel' => 'POTWIERDZONE'],
-                ],
-                'bench' => [
-                    ['code' => '#R1', 'initials' => 'ŁM', 'nickname' => 'ŁUKASZ_MUR', 'note' => 'Chętny w razie wolnego miejsca'],
-                ],
-                'rules' => [
-                    ['title' => 'Punktualność na zbiórce', 'desc' => 'Zbiórka o 10:45 przy ławkach, startujemy równo o 11:00.'],
-                    ['title' => 'Dwie koszulki do podziału', 'desc' => 'Każdy zabiera białą i czarną koszulkę do szybkiego podziału składów.'],
-                ],
+            'squad' => $squad,
+            'bench' => $bench,
+            'rules' => $this->buildRules($game, $pitch, $costPerPerson),
+        ];
+    }
+
+    private function formatShortTabLabel(Game $game, Pitch $pitch): string
+    {
+        $startsAt = $game->getStartsAtDateTime();
+        $when = $startsAt !== null ? $startsAt->format('d.m H:i') : 'Wkrótce';
+
+        return $when . ' • ' . $pitch->getShortLabel();
+    }
+
+    /**
+     * @return list<array{title: string, desc: string}>
+     */
+    private function buildRules(Game $game, Pitch $pitch, int $costPerPerson): array
+    {
+        $rules = [
+            [
+                'title' => 'Punktualność na zbiórce',
+                'desc' => 'Pojawiamy się na obiekcie ' . $pitch->getName() . ' minimum 10 minut przed startem.',
             ],
         ];
+
+        if ($pitch->getNotes() !== null) {
+            $rules[] = [
+                'title' => 'Wymagania obiektu',
+                'desc' => $pitch->getNotes(),
+            ];
+        }
+
+        if ($costPerPerson > 0) {
+            $rules[] = [
+                'title' => 'Rozliczenie zrzutki (' . $costPerPerson . ' PLN)',
+                'desc' => 'Rezygnacja w ostatniej chwili wymaga znalezienia zastępcy z ławki rezerwowych lub uregulowania składki.',
+            ];
+        } else {
+            $rules[] = [
+                'title' => 'Fair-play i wczesne wypisanie',
+                'desc' => 'Jeśli nie możesz przyjść, wypisz się wcześniej, żeby kolejna osoba z ławki mogła wejść do składu.',
+            ];
+        }
+
+        return $rules;
+    }
+
+    private function extractInitials(string $nickname): string
+    {
+        $parts = preg_split('/[_.\s-]+/', trim($nickname)) ?: [];
+        $parts = array_values(array_filter($parts, static fn (string $part): bool => $part !== ''));
+
+        if (count($parts) >= 2) {
+            return mb_strtoupper(mb_substr($parts[0], 0, 1) . mb_substr($parts[1], 0, 1));
+        }
+
+        return mb_strtoupper(mb_substr(trim($nickname), 0, 2)) ?: 'GR';
     }
 }

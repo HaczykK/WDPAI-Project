@@ -39,7 +39,16 @@ $routing = new Routing([
             new GameRepository($connection),
         );
     },
-    LockerRoomController::class => static fn (): LockerRoomController => new LockerRoomController(),
+    LockerRoomController::class => static function () use ($getConnection): LockerRoomController {
+        $connection = $getConnection();
+
+        return new LockerRoomController(
+            new UserRepository($connection),
+            new UserSettingsRepository($connection),
+            new GameRepository($connection),
+            new GameParticipantRepository($connection),
+        );
+    },
     ProfileController::class => static function () use ($getConnection): ProfileController {
         $connection = $getConnection();
 

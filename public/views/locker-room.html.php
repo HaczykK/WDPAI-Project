@@ -19,12 +19,12 @@
 <body class="locker-body">
     <?php
         $playerData = $player ?? [];
-        $nickname = (string) ($playerData['nickname'] ?? 'Kapi');
+        $nickname = (string) ($playerData['nickname'] ?? 'Kamil_10');
         $level = (int) ($playerData['level'] ?? 7);
-        $sector = (string) ($playerData['sector'] ?? 'WARSZAWA // SEKTOR 04');
+        $sector = (string) ($playerData['sector'] ?? 'KRAKÓW // REJON 04');
         $gamesList = $userGames ?? [];
         $game = $activeGame ?? [];
-        $activeGameId = (int) ($game['id'] ?? 48);
+        $activeGameId = (int) ($game['id'] ?? 0);
 
         $costPerPerson = (int) ($game['costPerPerson'] ?? 0);
         $targetAmount = (int) ($game['targetAmount'] ?? 0);
@@ -103,6 +103,16 @@
             </div>
         <?php endif; ?>
 
+        <?php if ($activeGameId === 0): ?>
+            <section class="locker-match-card">
+                <h2 class="locker-match-title">BRAK AKTYWNYCH SZATNI</h2>
+                <p class="locker-match-location">Nie jesteś jeszcze zapisany do żadnej ustawki. Wybierz grę w Rejonie albo stwórz własną zbiórkę.</p>
+                <div class="featured-actions-row">
+                    <a href="/region" class="region-join-btn">PRZEGLĄDAJ REJON</a>
+                    <a href="/game-create" class="region-create-pitch-link">+ STWÓRZ USTAWKĘ</a>
+                </div>
+            </section>
+        <?php else: ?>
         <!-- Pasek ostrzegawczy terminu zbiórki (widoczny na desktopie) -->
         <?php if (!empty($game['alertBanner'])): ?>
             <div class="locker-alert-strip" role="note">
@@ -384,6 +394,7 @@
                 </section>
             </aside>
         </div>
+        <?php endif; ?>
     </main>
 
     <?php require __DIR__ . '/components/nav.html.php'; ?>
