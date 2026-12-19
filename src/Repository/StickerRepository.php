@@ -12,6 +12,8 @@ use PDO;
  */
 final class StickerRepository
 {
+    public const WELCOME_STICKER_CODE = '#01';
+
     public function __construct(
         private PDO $connection,
     ) {
@@ -68,5 +70,24 @@ final class StickerRepository
         $statement = $this->connection->query('SELECT COUNT(*) FROM stickers');
 
         return $statement !== false ? (int) $statement->fetchColumn() : 0;
+    }
+
+    /**
+     * Przyznaje graczowi vlepkę o wskazanym kodzie (np. #01 przy rejestracji).
+     */
+    public function awardByCode(int $userId, string $code): bool
+    {
+        $statement = $this->connection->prepare(
+            'INSERT INTO user_stickers (user_id, sticker_id)
+             SELECT :user_id, s.id
+             FROM stickers s
+             WHERE s.code = :code
+             ON CONFLICT (user_id, sticker_id) DO NOTHING',
+        );
+        $statement->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $statement->bindValue(':code', trim($code), PDO::PARAM_STR);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
     }
 }

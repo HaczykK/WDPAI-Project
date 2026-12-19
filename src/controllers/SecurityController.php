@@ -4,13 +4,36 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\User;
+use App\Model\UserSettings;
+use App\Repository\StickerRepository;
+use App\Repository\UserRepository;
+use App\Repository\UserSettingsRepository;
+use App\Service\AuthService;
+use PDOException;
+
 final class SecurityController extends AppController
 {
+    private const LOGIN_STATUS_MESSAGES = [
+        'registered' => 'Konto zostało utworzone! Otrzymałeś powitalną vlepkę #01 — możesz się teraz zalogować.',
+    ];
+
+    public function __construct(
+        private UserRepository $userRepository,
+        private UserSettingsRepository $userSettingsRepository,
+        private StickerRepository $stickerRepository,
+        private AuthService $authService,
+    ) {
+    }
+
     public function login(): void
     {
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $statusKey = trim((string) ($_GET['status'] ?? ''));
+
             $this->render('login', [
                 'pageTitle' => 'DoGrywka - Zaloguj się',
+                'successMessage' => self::LOGIN_STATUS_MESSAGES[$statusKey] ?? null,
             ]);
             return;
         }
@@ -137,11 +160,57 @@ final class SecurityController extends AppController
             return;
         }
 
-        // TODO: zapis użytkownika do PostgreSQL i przekierowanie na /login w kolejnych commitach
-        $this->render('register', [
-            'pageTitle' => 'DoGrywka - Zarejestruj się',
-            'successMessage' => 'Dane są poprawne! Zapis konta w bazie podepniemy w kolejnym kroku.',
-        ]);
+        if ($this->userRepository->existsByNickname($nickname)) {
+            $this->render('register', [
+                'pageTitle' => 'DoGrywka - Zarejestruj się',
+                'errorMessage' => 'Ten nick jest już zajęty. Wybierz inny.',
+                'oldInput' => $oldInput,
+            ]);
+            return;
+        }
+
+        if ($this->userRepository->existsByEmail($email)) {
+            $this->render('register', [
+                'pageTitle' => 'DoGrywka - Zarejestruj się',
+                'errorMessage' => 'Konto z tym adresem e-mail już istnieje.',
+                'oldInput' => $oldInput,
+            ]);
+            return;
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+        try {
+            $this->userRepository->runInTransaction(function () use ($nickname, $email, $passwordHash): void {
+                $createdUser = $this->userRepository->create(new User(
+                    id: null,
+                    nickname: $nickname,
+                    email: mb_strtolower($email),
+                    passwordHash: $passwordHash,
+                    role: User::ROLE_PLAYER,
+                    level: 1,
+                    xp: 0,
+                ));
+
+                $userId = (int) $createdUser->getId();
+                $this->userSettingsRepository->save(UserSettings::defaultsForUser($userId));
+                $this->stickerRepository->awardByCode($userId, StickerRepository::WELCOME_STICKER_CODE);
+            });
+        } catch (PDOException $exception) {
+            if ($exception->getCode() === '23505') {
+                $this->render('register', [
+                    'pageTitle' => 'DoGrywka - Zarejestruj się',
+                    'errorMessage' => 'Konto o takim nicku lub adresie e-mail już istnieje.',
+                    'oldInput' => $oldInput,
+                ]);
+                return;
+            }
+
+            throw $exception;
+        }
+
+        header('Location: /login?status=registered', true, 303);
+        exit;
     }
 
     private function validateRegistration(

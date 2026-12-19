@@ -39,7 +39,16 @@ $getAuthService = static function () use (&$authService, $getConnection): AuthSe
 
 $routing = new Routing([
     DefaultController::class => static fn (): DefaultController => new DefaultController(),
-    SecurityController::class => static fn (): SecurityController => new SecurityController(),
+    SecurityController::class => static function () use ($getConnection, $getAuthService): SecurityController {
+        $connection = $getConnection();
+
+        return new SecurityController(
+            new UserRepository($connection),
+            new UserSettingsRepository($connection),
+            new StickerRepository($connection),
+            $getAuthService(),
+        );
+    },
     RegionController::class => static function () use ($getConnection): RegionController {
         $connection = $getConnection();
 
