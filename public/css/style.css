@@ -3958,8 +3958,16 @@ body.auth-body {
     display: none;
 }
 
-.locker-squad-row:not(.is-unpaid):not(.is-manageable) .squad-action-cell {
+.locker-squad-row:not(.is-manageable) .squad-action-cell {
     display: none;
+}
+
+.squad-manage-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
 }
 
 .locker-payment-form {
@@ -4344,7 +4352,7 @@ body.auth-body {
         white-space: nowrap;
     }
 
-    .locker-squad-row:not(.is-unpaid) .squad-action-cell {
+    .locker-squad-row:not(.is-manageable) .squad-action-cell {
         display: block;
     }
 
@@ -4359,6 +4367,10 @@ body.auth-body {
         letter-spacing: 0.6px;
         color: var(--color-text-muted);
         text-transform: uppercase;
+    }
+
+    .squad-settled-text.is-waiting {
+        color: var(--color-primary);
     }
 
     .locker-squad-row.is-me .squad-settled-text {

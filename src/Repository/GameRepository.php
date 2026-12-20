@@ -146,7 +146,10 @@ final class GameRepository
         string $searchQuery = '',
         ?int $limit = null,
     ): array {
-        $conditions = ["g.visibility = 'public'"];
+        $conditions = [
+            "g.visibility = 'public'",
+            "(g.starts_at + (g.duration_minutes * INTERVAL '1 minute')) >= CURRENT_TIMESTAMP",
+        ];
         $params = [];
 
         if ($sportKey !== null && $sportKey !== '' && $sportKey !== 'all') {
@@ -217,7 +220,8 @@ final class GameRepository
     }
 
     /**
-     * Pobiera ustawki powiązane z graczem (zapisane w składzie/ławce lub organizowane przez niego).
+     * Pobiera aktywne ustawki powiązane z graczem:
+     * nadchodzące/trwające ORAZ zakończone, jeśli nadal mają nierozliczone zrzutki BLIK.
      *
      * @return list<array{
      *     game: Game,
@@ -230,15 +234,30 @@ final class GameRepository
      */
     public function findForUser(int $userId): array
     {
-        $sql = self::ENRICHED_SELECT . '
-            WHERE g.organizer_id = :user_id
-               OR EXISTS (
-                   SELECT 1
-                   FROM game_participants gp_filter
-                   WHERE gp_filter.game_id = g.id
-                     AND gp_filter.user_id = :user_id_exists
-               )
-            ' . self::ENRICHED_GROUP_BY . '
+        $sql = self::ENRICHED_SELECT . "
+            WHERE (
+                g.organizer_id = :user_id
+                OR EXISTS (
+                    SELECT 1
+                    FROM game_participants gp_filter
+                    WHERE gp_filter.game_id = g.id
+                      AND gp_filter.user_id = :user_id_exists
+                )
+            )
+            AND (
+                (g.starts_at + (g.duration_minutes * INTERVAL '1 minute')) >= CURRENT_TIMESTAMP
+                OR (
+                    g.total_cost > 0
+                    AND EXISTS (
+                        SELECT 1
+                        FROM game_participants gp_unpaid
+                        WHERE gp_unpaid.game_id = g.id
+                          AND gp_unpaid.status = 'squad'
+                          AND gp_unpaid.is_paid = FALSE
+                    )
+                )
+            )
+            " . self::ENRICHED_GROUP_BY . '
             ORDER BY g.starts_at ASC, g.id ASC';
 
         $statement = $this->connection->prepare($sql);

@@ -273,7 +273,9 @@ final class LockerRoomController extends AppController
                     ? ($isPaid ? 'OPŁACONE' : 'CZEKA (' . $costPerPerson . ' PLN)')
                     : 'OBECNY',
                 'note' => $participant->getNote() ?? ($isPaid ? 'Potwierdzony w składzie' : 'Czeka na rozliczenie'),
-                'actionLabel' => $isPaid ? ($isMe ? 'POTWIERDZONE' : 'ROZLICZONY') : 'PINGNIJ',
+                'actionLabel' => $isPaid
+                    ? ($isMe ? 'POTWIERDZONE' : 'ROZLICZONY')
+                    : 'DO ROZLICZENIA',
             ];
             $squadSlotIndex++;
         }
@@ -288,6 +290,15 @@ final class LockerRoomController extends AppController
 
         $startsAt = $game->getStartsAtDateTime();
         $timePrefix = $startsAt !== null ? mb_strtoupper($startsAt->format('d.m H:i')) . ' • ' : '';
+        $endsAt = $startsAt?->modify('+' . $game->getDurationMinutes() . ' minutes');
+        $isFinished = $endsAt !== null && $endsAt->getTimestamp() < time();
+
+        $statusBadge = match (true) {
+            $isFinished && $unpaidCount > 0 => 'ZAKOŃCZONA • DO ROZLICZENIA!',
+            $unpaidCount > 0 => 'DO ROZLICZENIA!',
+            $costPerPerson > 0 => 'OPŁACONO W CAŁOŚCI',
+            default => 'ZBIÓRKA BEZPŁATNA',
+        };
 
         return [
             'id' => $gameId,
@@ -297,7 +308,7 @@ final class LockerRoomController extends AppController
                 : 'ROLA: KAPITAN',
             'code' => 'USTAWKA #' . str_pad((string) $gameId, 3, '0', STR_PAD_LEFT),
             'sportTag' => mb_strtoupper($game->getSportLabel()),
-            'statusBadge' => $unpaidCount > 0 ? 'DO ROZLICZENIA!' : ($costPerPerson > 0 ? 'OPŁACONO W CAŁOŚCI' : 'ZBIÓRKA BEZPŁATNA'),
+            'statusBadge' => $statusBadge,
             'alertBanner' => $game->getAlertBanner(),
             'reservationCode' => $game->getReservationCode() ?? ('USTAWKA #' . $gameId),
             'title' => $timePrefix . mb_strtoupper($game->getTitle()),
