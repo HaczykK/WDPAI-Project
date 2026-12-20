@@ -10,7 +10,6 @@ namespace App\Model;
 final class User
 {
     public const ROLE_PLAYER = 'player';
-    public const ROLE_ORGANIZER = 'organizer';
     public const ROLE_MODERATOR = 'moderator';
 
     private const XP_PER_LEVEL_STEP = 1000;
@@ -82,11 +81,6 @@ final class User
         return $this->role === self::ROLE_PLAYER;
     }
 
-    public function isOrganizer(): bool
-    {
-        return $this->role === self::ROLE_ORGANIZER;
-    }
-
     public function isModerator(): bool
     {
         return $this->role === self::ROLE_MODERATOR;
@@ -101,7 +95,6 @@ final class User
     {
         return match ($this->role) {
             self::ROLE_MODERATOR => 'Moderator rejonu',
-            self::ROLE_ORGANIZER => 'Organizator',
             default => 'Gracz rejonu',
         };
     }

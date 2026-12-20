@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_path VARCHAR(255) NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT users_role_check CHECK (role IN ('player', 'organizer', 'moderator')),
+    CONSTRAINT users_role_check CHECK (role IN ('player', 'moderator')),
     CONSTRAINT users_level_check CHECK (level >= 1),
     CONSTRAINT users_xp_check CHECK (xp >= 0)
 );

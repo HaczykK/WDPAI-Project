@@ -18,7 +18,7 @@ VALUES
         'Seba_Kapitan',
         'seba@dogrywka.krakow.pl',
         crypt('DoGrywka123!', gen_salt('bf', 10)),
-        'organizer',
+        'player',
         9,
         1120,
         'Ogarniam rezerwacje Orlika przy Reymonta oraz zrzutki BLIK.'
@@ -36,7 +36,7 @@ VALUES
         'Kacper_Orlik',
         'kacper@dogrywka.krakow.pl',
         crypt('DoGrywka123!', gen_salt('bf', 10)),
-        'organizer',
+        'player',
         8,
         960,
         'Streetball 3x3 w Parku Jordana po pracy.'
@@ -45,7 +45,7 @@ VALUES
         'Mateusz_L89',
         'mateusz@dogrywka.krakow.pl',
         crypt('DoGrywka123!', gen_salt('bf', 10)),
-        'organizer',
+        'player',
         8,
         910,
         'Siatkówka halowa przy Błoniach, zawsze z zapasem piłek.'
