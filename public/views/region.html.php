@@ -24,7 +24,8 @@
         $level = (int) ($playerData['level'] ?? 7);
 
         $meta = $regionMeta ?? [];
-        $sector = (string) ($meta['sector'] ?? 'Rejon 04');
+        $cityShort = (string) ($meta['cityShort'] ?? 'Kraków');
+        $searchRadius = (int) ($meta['searchRadius'] ?? 3);
         $city = (string) ($meta['city'] ?? 'Kraków, Krowodrza / Błonia');
         $centerLat = (float) ($meta['centerLat'] ?? 50.0647);
         $centerLng = (float) ($meta['centerLng'] ?? 19.9165);
@@ -47,7 +48,7 @@
             <div class="header-brand">
                 <div class="region-brand-line">
                     <h1>DOGRYWKA</h1>
-                    <span class="region-sector-badge"><?= htmlspecialchars(strtoupper($sector), ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="region-sector-badge"><?= htmlspecialchars(mb_strtoupper($cityShort), ENT_QUOTES, 'UTF-8') ?></span>
                 </div>
                 <span class="header-subtitle region-city-subtitle">
                     <span aria-hidden="true">📍</span>
@@ -56,10 +57,10 @@
             </div>
 
             <div class="header-actions">
-                <button type="button" class="header-btn" aria-label="Powiadomienia">
+                <a href="/locker-room" class="header-btn" aria-label="Szatnia i powiadomienia" title="Szatnia i powiadomienia">
                     <span class="dot-badge"></span>
                     <span>🔔</span>
-                </button>
+                </a>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia" title="Ustawienia">
                     <span>⚙️</span>
                 </a>
@@ -134,7 +135,7 @@
                     <div class="region-map-overlay-top">
                         <div class="region-radar-pill">
                             <span class="radar-dot" aria-hidden="true">●</span>
-                            <h2 id="region-radar-heading" class="region-radar-title">RADAR // <?= htmlspecialchars(strtoupper($sector), ENT_QUOTES, 'UTF-8') ?></h2>
+                            <h2 id="region-radar-heading" class="region-radar-title">RADAR // DO <?= $searchRadius ?> KM</h2>
                         </div>
                         <button type="button" class="region-center-btn" data-center-map aria-label="Wyśrodkuj mapę na rejonie" title="Wyśrodkuj mapę">
                             <span aria-hidden="true">🎯</span>

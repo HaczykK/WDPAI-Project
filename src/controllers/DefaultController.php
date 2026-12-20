@@ -67,7 +67,7 @@ final class DefaultController extends AppController
         $this->render('home', [
             'pageTitle' => 'DoGrywka - Baza',
             'activeNav' => 'home',
-            'headerSubtitle' => $settings->getDistrict() . ' • ' . $settings->getSector(),
+            'headerSubtitle' => $settings->getCity() . ' • ' . $settings->getDistrict(),
             'statusMessage' => self::STATUS_MESSAGES[$statusKey] ?? null,
             'player' => [
                 'nickname' => $user->getNickname(),

@@ -24,7 +24,7 @@
         $xpTarget = (int) ($playerData['xpTarget'] ?? 1000);
         $remainingXp = (int) ($playerData['remainingXp'] ?? 1000);
         $xpPercent = max(0, min(100, (int) ($playerData['xpPercent'] ?? 0)));
-        $subtitle = (string) ($headerSubtitle ?? 'Krowodrza / Błonia • Rejon 04');
+        $subtitle = (string) ($headerSubtitle ?? 'Kraków • Krowodrza / Błonia');
 
         $stickerList = $stickers ?? [];
         $stickerCount = (int) ($totalUserStickers ?? count($stickerList));

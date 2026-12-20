@@ -136,7 +136,7 @@ final class ProfileController extends AppController
             'roleLabel' => $user->getRoleLabel(),
             'isModerator' => $user->isModerator(),
             'level' => $user->getLevel(),
-            'sector' => $settings->getSector(),
+            'sector' => $settings->getCity(),
             'block' => $settings->getDistrict(),
             'leagueBadge' => 'LIVE',
             'attendanceCount' => $attendanceCount,
@@ -147,10 +147,10 @@ final class ProfileController extends AppController
             'squadName' => 'Dzikie Boiska',
             'squadStatus' => 'AKTYWNY',
             'squadDescription' => sprintf(
-                '%s — %s (%s). Aktywne zapisy w bazie: %d.',
-                $settings->getSector(),
-                $settings->getDistrict(),
+                '%s — %s. Zasięg radaru: do %d km. Aktywne zapisy w bazie: %d.',
                 $settings->getCity(),
+                $settings->getDistrict(),
+                $settings->getSearchRadius(),
                 $attendanceCount,
             ),
         ];

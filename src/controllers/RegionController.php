@@ -75,7 +75,8 @@ final class RegionController extends AppController
                 'level' => $user->getLevel(),
             ],
             'regionMeta' => [
-                'sector' => $settings->getSector(),
+                'cityShort' => $settings->getCity(),
+                'searchRadius' => $settings->getSearchRadius(),
                 'city' => $settings->getCity() . ', ' . $settings->getDistrict(),
                 'centerLat' => self::CENTER_LAT,
                 'centerLng' => self::CENTER_LNG,

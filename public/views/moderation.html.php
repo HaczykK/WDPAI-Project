@@ -35,7 +35,7 @@
         <div class="header-top">
             <div class="header-brand">
                 <h1>DOGRYWKA</h1>
-                <span class="header-subtitle">PANEL MODERATORA // REJON 04</span>
+                <span class="header-subtitle">PANEL MODERATORA // KRAKÓW</span>
             </div>
             <div class="header-actions">
                 <a href="/profile" class="details-back-btn" aria-label="Wróć do profilu">

@@ -21,7 +21,7 @@
         $playerData = $player ?? [];
         $nickname = (string) ($playerData['nickname'] ?? 'Kamil_10');
         $level = (int) ($playerData['level'] ?? 7);
-        $sector = (string) ($playerData['sector'] ?? 'KRAKÓW // REJON 04');
+        $sector = (string) ($playerData['sector'] ?? 'KRAKÓW • KROWODRZA / BŁONIA');
         $gamesList = $userGames ?? [];
         $game = $activeGame ?? [];
         $activeGameId = (int) ($game['id'] ?? 0);
@@ -54,10 +54,10 @@
                 <span><?= htmlspecialchars($sector, ENT_QUOTES, 'UTF-8') ?></span>
             </div>
             <div class="header-actions">
-                <button type="button" class="header-btn" aria-label="Powiadomienia">
+                <a href="/locker-room" class="header-btn" aria-label="Szatnia i powiadomienia" title="Szatnia i powiadomienia">
                     <span class="dot-badge"></span>
                     <span>🔔</span>
-                </button>
+                </a>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
                     <span>⚙️</span>
                 </a>

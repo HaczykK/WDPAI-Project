@@ -24,8 +24,8 @@
         $roleLabel = (string) ($playerData['roleLabel'] ?? 'Gracz rejonu');
         $isModerator = !empty($playerData['isModerator']);
         $level = (int) ($playerData['level'] ?? 7);
-        $sector = (string) ($playerData['sector'] ?? 'Sektor 04');
-        $block = (string) ($playerData['block'] ?? 'Blok 14B');
+        $sector = (string) ($playerData['sector'] ?? 'Kraków');
+        $block = (string) ($playerData['block'] ?? 'Krowodrza / Błonia');
         $leagueBadge = (string) ($playerData['leagueBadge'] ?? 'LIVE');
         $attendanceCount = (int) ($playerData['attendanceCount'] ?? 42);
         $availability = (string) ($playerData['availability'] ?? '100% Dyspozycyjność');
@@ -52,10 +52,10 @@
                 <span class="header-subtitle profile-league-subtitle">ROLA: <?= htmlspecialchars(mb_strtoupper($roleLabel), ENT_QUOTES, 'UTF-8') ?></span>
             </div>
             <div class="header-actions">
-                <button type="button" class="header-btn" aria-label="Powiadomienia">
+                <a href="/locker-room" class="header-btn" aria-label="Szatnia i powiadomienia" title="Szatnia i powiadomienia">
                     <span class="dot-badge"></span>
                     <span>🔔</span>
-                </button>
+                </a>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
                     <span>⚙️</span>
                 </a>

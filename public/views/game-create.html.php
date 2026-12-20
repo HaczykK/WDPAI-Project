@@ -66,10 +66,10 @@
                 <a href="/home" class="create-close-btn" aria-label="Zamknij kreator" title="Anuluj">
                     <span aria-hidden="true">✕</span>
                 </a>
-                <button type="button" class="header-btn create-desktop-only" aria-label="Powiadomienia">
+                <a href="/locker-room" class="header-btn create-desktop-only" aria-label="Szatnia i powiadomienia" title="Szatnia i powiadomienia">
                     <span class="dot-badge"></span>
                     <span>🔔</span>
-                </button>
+                </a>
                 <a href="/settings" class="header-btn create-desktop-only" aria-label="Ustawienia" title="Ustawienia">
                     <span>⚙️</span>
                 </a>

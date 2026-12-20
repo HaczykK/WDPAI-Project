@@ -202,7 +202,7 @@ final class LockerRoomController extends AppController
             'player' => [
                 'nickname' => $user->getNickname(),
                 'level' => $user->getLevel(),
-                'sector' => mb_strtoupper($settings->getCity() . ' // ' . $settings->getSector()),
+                'sector' => mb_strtoupper($settings->getCity() . ' • ' . $settings->getDistrict()),
             ],
             'userGames' => $userGames,
             'activeGame' => $activeGame,
