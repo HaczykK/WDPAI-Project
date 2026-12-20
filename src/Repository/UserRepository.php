@@ -14,7 +14,7 @@ use RuntimeException;
 final class UserRepository
 {
     private const BASE_SELECT = '
-        SELECT id, nickname, email, password_hash, role, level, xp, bio, avatar_path, created_at, updated_at
+        SELECT id, nickname, email, password_hash, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at
         FROM users
     ';
 
@@ -135,7 +135,7 @@ final class UserRepository
                 :bio,
                 :avatar_path
             )
-            RETURNING id, nickname, email, password_hash, role, level, xp, bio, avatar_path, created_at, updated_at',
+            RETURNING id, nickname, email, password_hash, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at',
         );
 
         $bio = $user->getBio();
@@ -210,6 +210,21 @@ final class UserRepository
              WHERE id = :id',
         );
         $statement->bindValue(':role', $role, PDO::PARAM_STR);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
+    public function setBanned(int $userId, bool $isBanned): bool
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE users
+             SET is_banned = :is_banned,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id',
+        );
+        $statement->bindValue(':is_banned', $isBanned, PDO::PARAM_BOOL);
         $statement->bindValue(':id', $userId, PDO::PARAM_INT);
         $statement->execute();
 

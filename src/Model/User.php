@@ -26,6 +26,7 @@ final class User
         private ?string $avatarPath = null,
         private ?string $createdAt = null,
         private ?string $updatedAt = null,
+        private bool $isBanned = false,
     ) {
     }
 
@@ -48,6 +49,7 @@ final class User
             avatarPath: isset($row['avatar_path']) ? (string) $row['avatar_path'] : null,
             createdAt: isset($row['created_at']) ? (string) $row['created_at'] : null,
             updatedAt: isset($row['updated_at']) ? (string) $row['updated_at'] : null,
+            isBanned: (bool) ($row['is_banned'] ?? false),
         );
     }
 
@@ -74,6 +76,11 @@ final class User
     public function getRole(): string
     {
         return $this->role;
+    }
+
+    public function isBanned(): bool
+    {
+        return $this->isBanned;
     }
 
     public function isPlayer(): bool

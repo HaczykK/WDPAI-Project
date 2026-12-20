@@ -16,6 +16,8 @@ final class ModerationController extends AppController
     private const STATUS_MESSAGES = [
         'game_deleted' => 'Ustawka została usunięta z rejonu.',
         'role_updated' => 'Rola użytkownika została zaktualizowana w bazie danych.',
+        'user_banned' => 'Konto użytkownika zostało zablokowane.',
+        'user_unbanned' => 'Blokada konta użytkownika została zdjęta.',
     ];
 
     private const ERROR_MESSAGES = [
@@ -23,6 +25,7 @@ final class ModerationController extends AppController
         'user_not_found' => 'Nie znaleziono wskazanego użytkownika.',
         'invalid_role' => 'Wybrano nieprawidłową rolę użytkownika.',
         'self_demote_forbidden' => 'Nie możesz odebrać sobie samemu uprawnień moderatora.',
+        'self_ban_forbidden' => 'Nie możesz zbanować własnego konta.',
         'invalid_action' => 'Nieznana akcja panelu moderacji.',
     ];
 
@@ -58,6 +61,7 @@ final class ModerationController extends AppController
                 'role' => $user->getRole(),
                 'roleLabel' => $user->getRoleLabel(),
                 'level' => $user->getLevel(),
+                'isBanned' => $user->isBanned(),
                 'isSelf' => (int) $user->getId() === $currentUserId,
             ],
             $userModels,
@@ -70,6 +74,10 @@ final class ModerationController extends AppController
         $moderatorsCount = count(array_filter(
             $userModels,
             static fn (User $user): bool => $user->isModerator(),
+        ));
+        $bannedCount = count(array_filter(
+            $userModels,
+            static fn (User $user): bool => $user->isBanned(),
         ));
 
         $statusKey = trim((string) ($_GET['status'] ?? ''));
@@ -88,6 +96,7 @@ final class ModerationController extends AppController
                 'gamesPrivate' => $privateGamesCount,
                 'usersTotal' => count($users),
                 'moderatorsTotal' => $moderatorsCount,
+                'bannedTotal' => $bannedCount,
             ],
             'games' => $games,
             'users' => $users,
@@ -142,6 +151,36 @@ final class ModerationController extends AppController
 
             $updated = $this->userRepository->updateRole($targetUserId, $newRole);
             $query = $updated ? 'status=role_updated' : 'error=user_not_found';
+
+            header('Location: /moderation?' . $query, true, 303);
+            exit;
+        }
+
+        if ($action === 'toggle_ban') {
+            $rawUserId = (string) ($_POST['user_id'] ?? '');
+            $rawBanned = (string) ($_POST['banned'] ?? '');
+
+            if (!ctype_digit($rawUserId)) {
+                header('Location: /moderation?error=user_not_found', true, 303);
+                exit;
+            }
+
+            if (!in_array($rawBanned, ['0', '1'], true)) {
+                header('Location: /moderation?error=invalid_action', true, 303);
+                exit;
+            }
+
+            $targetUserId = (int) $rawUserId;
+            if ($targetUserId === (int) $currentUser->getId()) {
+                header('Location: /moderation?error=self_ban_forbidden', true, 303);
+                exit;
+            }
+
+            $shouldBan = $rawBanned === '1';
+            $updated = $this->userRepository->setBanned($targetUserId, $shouldBan);
+            $query = $updated
+                ? ($shouldBan ? 'status=user_banned' : 'status=user_unbanned')
+                : 'error=user_not_found';
 
             header('Location: /moderation?' . $query, true, 303);
             exit;

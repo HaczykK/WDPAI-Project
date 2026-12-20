@@ -7493,6 +7493,23 @@ body.faq-body {
     border-color: var(--color-accent);
 }
 
+.moderation-user-row.is-banned {
+    border-color: rgba(255, 42, 95, 0.5);
+    opacity: 0.92;
+}
+
+.moderation-banned-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--border-radius-full);
+    font-size: 0.64rem;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+}
+
 .moderation-game-tags,
 .moderation-user-headline {
     display: flex;
@@ -7565,7 +7582,8 @@ body.faq-body {
 
 .moderation-link-btn,
 .moderation-delete-btn,
-.moderation-save-role-btn {
+.moderation-save-role-btn,
+.moderation-unban-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -7621,6 +7639,16 @@ body.faq-body {
 
 .moderation-save-role-btn:hover {
     background-color: var(--color-surface-hover);
+}
+
+.moderation-unban-btn {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent);
+}
+
+.moderation-unban-btn:hover {
+    background-color: var(--color-accent-muted);
 }
 
 .moderation-self-note {

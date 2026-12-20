@@ -26,6 +26,7 @@
         $gamesPrivate = (int) ($statsData['gamesPrivate'] ?? 0);
         $usersTotal = (int) ($statsData['usersTotal'] ?? 0);
         $moderatorsTotal = (int) ($statsData['moderatorsTotal'] ?? 0);
+        $bannedTotal = (int) ($statsData['bannedTotal'] ?? 0);
         $gamesList = $games ?? [];
         $usersList = $users ?? [];
     ?>
@@ -75,7 +76,7 @@
             <div class="moderation-stat-card">
                 <span class="moderation-stat-label">KONT GRACZY</span>
                 <strong class="moderation-stat-value"><?= $usersTotal ?></strong>
-                <span class="moderation-stat-sub">w tym moderatorów: <?= $moderatorsTotal ?></span>
+                <span class="moderation-stat-sub">moderatorów: <?= $moderatorsTotal ?> • zbanowanych: <?= $bannedTotal ?></span>
             </div>
         </section>
 
@@ -150,7 +151,7 @@
                         <span>GRACZE I ROLE W REJONIE (<?= count($usersList) ?>)</span>
                     </h2>
                     <p class="moderation-section-subtitle">
-                        Nadawaj i odbieraj uprawnienia moderatora rejonu (Gracz rejonu / Moderator). Własnego konta nie można zdegradować.
+                        Nadawaj uprawnienia moderatora oraz blokuj konta łamiące zasady fair-play. Własnego konta nie można zdegradować ani zbanować.
                     </p>
                 </div>
             </header>
@@ -160,15 +161,20 @@
                     <?php
                         $uid = (int) $userItem['id'];
                         $userRole = (string) $userItem['role'];
+                        $isBanned = !empty($userItem['isBanned']);
                         $isSelf = !empty($userItem['isSelf']);
+                        $nickSafe = htmlspecialchars((string) $userItem['nickname'], ENT_QUOTES, 'UTF-8');
                     ?>
-                    <li class="moderation-user-row<?= $isSelf ? ' is-self' : '' ?>">
+                    <li class="moderation-user-row<?= $isSelf ? ' is-self' : '' ?><?= $isBanned ? ' is-banned' : '' ?>">
                         <div class="moderation-user-info">
                             <div class="moderation-user-headline">
-                                <strong class="moderation-user-nick"><?= htmlspecialchars((string) $userItem['nickname'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                <strong class="moderation-user-nick"><?= $nickSafe ?></strong>
                                 <span class="moderation-role-pill role-<?= htmlspecialchars($userRole, ENT_QUOTES, 'UTF-8') ?>">
                                     <?= htmlspecialchars(mb_strtoupper((string) $userItem['roleLabel']), ENT_QUOTES, 'UTF-8') ?>
                                 </span>
+                                <?php if ($isBanned): ?>
+                                    <span class="moderation-banned-pill">ZBANOWANY</span>
+                                <?php endif; ?>
                                 <?php if ($isSelf): ?>
                                     <span class="squad-me-badge">TY</span>
                                 <?php endif; ?>
@@ -186,13 +192,28 @@
                                     <input type="hidden" name="action" value="update_role">
                                     <input type="hidden" name="user_id" value="<?= $uid ?>">
                                     <label for="role-user-<?= $uid ?>" class="visually-hidden">
-                                        Rola dla <?= htmlspecialchars((string) $userItem['nickname'], ENT_QUOTES, 'UTF-8') ?>
+                                        Rola dla <?= $nickSafe ?>
                                     </label>
                                     <select id="role-user-<?= $uid ?>" name="role" class="moderation-role-select">
                                         <option value="player" <?= $userRole === 'player' ? 'selected' : '' ?>>Gracz rejonu (player)</option>
                                         <option value="moderator" <?= $userRole === 'moderator' ? 'selected' : '' ?>>Moderator rejonu (moderator)</option>
                                     </select>
                                     <button type="submit" class="moderation-save-role-btn">Zapisz rolę</button>
+                                </form>
+
+                                <form
+                                    method="POST"
+                                    action="/moderation"
+                                    class="moderation-inline-form"
+                                    <?= !$isBanned ? 'onsubmit="return confirm(\'Czy na pewno chcesz zablokować konto ' . $nickSafe . '?\');"' : '' ?>
+                                >
+                                    <input type="hidden" name="action" value="toggle_ban">
+                                    <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                    <input type="hidden" name="banned" value="<?= $isBanned ? '0' : '1' ?>">
+                                    <button type="submit" class="<?= $isBanned ? 'moderation-unban-btn' : 'moderation-delete-btn' ?>">
+                                        <span aria-hidden="true"><?= $isBanned ? '✔' : '🚫' ?></span>
+                                        <span><?= $isBanned ? 'Odbanuj' : 'Zbanuj' ?></span>
+                                    </button>
                                 </form>
                             <?php endif; ?>
                         </div>

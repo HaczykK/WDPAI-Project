@@ -20,6 +20,7 @@ final class AuthService
     private ?UserRepository $userRepository = null;
     private ?User $resolvedUser = null;
     private bool $userResolved = false;
+    private bool $loggedOutBecauseBanned = false;
 
     /**
      * @param Closure(): UserRepository $userRepositoryProvider
@@ -153,6 +154,13 @@ final class AuthService
             return null;
         }
 
+        if ($user->isBanned()) {
+            $this->logout();
+            $this->loggedOutBecauseBanned = true;
+
+            return null;
+        }
+
         $_SESSION[self::SESSION_USER_ROLE_KEY] = $user->getRole();
         $this->resolvedUser = $user;
         $this->userResolved = true;
@@ -170,7 +178,8 @@ final class AuthService
             return $user;
         }
 
-        header('Location: /login?error=auth_required', true, 303);
+        $errorCode = $this->loggedOutBecauseBanned ? 'account_banned' : 'auth_required';
+        header('Location: /login?error=' . $errorCode, true, 303);
         exit;
     }
 

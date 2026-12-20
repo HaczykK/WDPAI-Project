@@ -21,6 +21,7 @@ final class SecurityController extends AppController
 
     private const LOGIN_ERROR_MESSAGES = [
         'auth_required' => 'Zaloguj się, aby uzyskać dostęp do tej strony.',
+        'account_banned' => 'To konto zostało zablokowane przez moderatora rejonu.',
     ];
 
     public function __construct(
@@ -74,6 +75,15 @@ final class SecurityController extends AppController
             $this->render('login', [
                 'pageTitle' => 'DoGrywka - Zaloguj się',
                 'errorMessage' => 'Nieprawidłowy e-mail/login lub hasło.',
+                'oldInput' => $oldInput,
+            ]);
+            return;
+        }
+
+        if ($user->isBanned()) {
+            $this->render('login', [
+                'pageTitle' => 'DoGrywka - Zaloguj się',
+                'errorMessage' => 'To konto zostało zablokowane przez moderatora rejonu.',
                 'oldInput' => $oldInput,
             ]);
             return;
