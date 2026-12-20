@@ -188,6 +188,35 @@ final class GameRepository
     }
 
     /**
+     * Pobiera wszystkie ustawki w bazie (publiczne i prywatne) na potrzeby panelu moderatora.
+     *
+     * @return list<array{
+     *     game: Game,
+     *     pitch: Pitch,
+     *     organizer: User,
+     *     organizerBlik: ?string,
+     *     squadCount: int,
+     *     benchCount: int
+     * }>
+     */
+    public function findAllForModeration(): array
+    {
+        $sql = self::ENRICHED_SELECT
+            . self::ENRICHED_GROUP_BY
+            . ' ORDER BY g.starts_at ASC, g.id ASC';
+
+        $statement = $this->connection->query($sql);
+        if ($statement === false) {
+            return [];
+        }
+
+        return array_map(
+            fn (array $row): array => $this->hydrateEnrichedRow($row),
+            $statement->fetchAll(),
+        );
+    }
+
+    /**
      * Pobiera ustawki powiązane z graczem (zapisane w składzie/ławce lub organizowane przez niego).
      *
      * @return list<array{

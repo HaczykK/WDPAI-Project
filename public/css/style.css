@@ -1805,6 +1805,17 @@ body.auth-body {
     border-color: var(--color-primary);
 }
 
+.profile-action-moderator {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+    background-color: var(--color-accent-muted);
+}
+
+.profile-action-moderator:hover {
+    background-color: var(--color-surface-hover);
+    border-color: var(--color-accent);
+}
+
 .profile-nickname {
     margin: 2px 0 0;
     font-size: 1.05rem;
@@ -7376,5 +7387,269 @@ body.faq-body {
         max-width: 1120px;
         width: 100%;
         padding: var(--space-4) var(--space-3) var(--space-5);
+    }
+}
+
+/* ==========================================================================
+   Panel Moderatora (/moderation) - Mobile-First i Desktop
+   ========================================================================== */
+
+.moderation-layout {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    max-width: 1160px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.moderation-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.moderation-stat-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 4px 14px var(--color-shadow);
+}
+
+.moderation-stat-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: var(--color-text-muted);
+}
+
+.moderation-stat-value {
+    font-size: 1.65rem;
+    font-weight: 900;
+    color: var(--color-text);
+    line-height: 1.1;
+}
+
+.moderation-stat-sub {
+    font-size: 0.74rem;
+    color: var(--color-text-muted);
+}
+
+.moderation-section-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    box-shadow: 0 4px 16px var(--color-shadow);
+}
+
+.moderation-section-title {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+}
+
+.moderation-section-subtitle {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    line-height: 1.45;
+}
+
+.moderation-games-list,
+.moderation-users-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.moderation-game-row,
+.moderation-user-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-md);
+}
+
+.moderation-user-row.is-self {
+    border-color: var(--color-accent);
+}
+
+.moderation-game-tags,
+.moderation-user-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.moderation-visibility-pill,
+.moderation-id-pill,
+.moderation-role-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--border-radius-full);
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+}
+
+.moderation-visibility-pill.is-private {
+    color: var(--color-primary);
+    border-color: rgba(255, 42, 95, 0.45);
+}
+
+.moderation-role-pill.role-moderator {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+    background-color: rgba(255, 42, 95, 0.1);
+}
+
+.moderation-game-title {
+    margin: 6px 0 4px;
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: var(--color-text);
+}
+
+.moderation-game-meta,
+.moderation-user-meta {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+}
+
+.moderation-user-nick {
+    font-size: 0.92rem;
+    font-weight: 900;
+}
+
+.moderation-game-actions,
+.moderation-user-actions,
+.moderation-role-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.moderation-inline-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.moderation-link-btn,
+.moderation-delete-btn,
+.moderation-save-role-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 11px;
+    border-radius: var(--border-radius-sm);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.moderation-link-btn {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+}
+
+.moderation-link-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+}
+
+.moderation-delete-btn {
+    background-color: rgba(255, 42, 95, 0.12);
+    border: 1px solid var(--color-primary);
+    color: var(--color-primary);
+}
+
+.moderation-delete-btn:hover {
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+}
+
+.moderation-role-select {
+    padding: 7px 10px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.moderation-save-role-btn {
+    background-color: var(--color-accent-muted);
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent);
+}
+
+.moderation-save-role-btn:hover {
+    background-color: var(--color-surface-hover);
+}
+
+.moderation-self-note {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--color-accent);
+}
+
+@media (min-width: 768px) {
+    .moderation-top-header {
+        margin-left: var(--sidebar-width);
+    }
+
+    .moderation-layout {
+        margin-left: var(--sidebar-width);
+        width: auto;
+        max-width: none;
+        padding: var(--space-4);
+    }
+
+    .moderation-game-row,
+    .moderation-user-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .moderation-game-actions,
+    .moderation-user-actions {
+        flex-shrink: 0;
     }
 }

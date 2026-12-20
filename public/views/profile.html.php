@@ -22,6 +22,7 @@
         $nickname = (string) ($playerData['nickname'] ?? 'Kamil_10');
         $rank = (string) ($playerData['rank'] ?? 'Kierownik Orlika');
         $roleLabel = (string) ($playerData['roleLabel'] ?? 'Gracz rejonu');
+        $isModerator = !empty($playerData['isModerator']);
         $level = (int) ($playerData['level'] ?? 7);
         $sector = (string) ($playerData['sector'] ?? 'Sektor 04');
         $block = (string) ($playerData['block'] ?? 'Blok 14B');
@@ -81,6 +82,12 @@
                                 <span aria-hidden="true">✏️</span>
                                 <span>EDYTUJ</span>
                             </a>
+                            <?php if ($isModerator): ?>
+                                <a href="/moderation" class="profile-action-btn profile-action-moderator">
+                                    <span aria-hidden="true">🛡️</span>
+                                    <span>MODERACJA</span>
+                                </a>
+                            <?php endif; ?>
                             <form method="POST" action="/logout" class="profile-logout-form">
                                 <button type="submit" class="profile-action-btn profile-action-logout">
                                     <span aria-hidden="true">↪</span>

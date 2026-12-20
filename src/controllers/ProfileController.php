@@ -49,6 +49,7 @@ final class ProfileController extends AppController
             'nickname' => $user->getNickname(),
             'rank' => $user->getRankTitle(),
             'roleLabel' => $user->getRoleLabel(),
+            'isModerator' => $user->isModerator(),
             'level' => $user->getLevel(),
             'sector' => $settings->getSector(),
             'block' => $settings->getDistrict(),

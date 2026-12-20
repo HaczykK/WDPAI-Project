@@ -173,6 +173,49 @@ final class UserRepository
         return is_array($row) ? User::fromRow($row) : null;
     }
 
+    /**
+     * Zwraca wszystkich użytkowników (moderatorzy na górze listy).
+     *
+     * @return list<User>
+     */
+    public function findAll(): array
+    {
+        $statement = $this->connection->query(
+            self::BASE_SELECT . "
+            ORDER BY
+                CASE WHEN role = 'moderator' THEN 0 ELSE 1 END ASC,
+                id ASC",
+        );
+
+        if ($statement === false) {
+            return [];
+        }
+
+        return array_map(
+            static fn (array $row): User => User::fromRow($row),
+            $statement->fetchAll(),
+        );
+    }
+
+    public function updateRole(int $userId, string $role): bool
+    {
+        if (!in_array($role, [User::ROLE_PLAYER, User::ROLE_MODERATOR], true)) {
+            return false;
+        }
+
+        $statement = $this->connection->prepare(
+            'UPDATE users
+             SET role = :role,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id',
+        );
+        $statement->bindValue(':role', $role, PDO::PARAM_STR);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
     private function findOneWhere(string $condition, int|string $value, int $paramType): ?User
     {
         $statement = $this->connection->prepare(

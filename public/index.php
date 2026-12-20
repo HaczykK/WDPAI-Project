@@ -7,6 +7,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 use App\Controller\DefaultController;
 use App\Controller\GameController;
 use App\Controller\LockerRoomController;
+use App\Controller\ModerationController;
 use App\Controller\ProfileController;
 use App\Controller\RegionController;
 use App\Controller\SecurityController;
@@ -99,6 +100,15 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         );
     },
+    ModerationController::class => static function () use ($getConnection, $getAuthService): ModerationController {
+        $connection = $getConnection();
+
+        return new ModerationController(
+            $getAuthService(),
+            new GameRepository($connection),
+            new UserRepository($connection),
+        );
+    },
 ]);
 
 $routing->get('/', SecurityController::class, 'login');
@@ -130,6 +140,8 @@ $routing->post('/game-create', GameController::class, 'store');
 $routing->get('/game/{id}', GameController::class, 'show');
 $routing->post('/game/{id}/join', GameController::class, 'join');
 $routing->post('/game/{id}/delete', GameController::class, 'delete');
+$routing->get('/moderation', ModerationController::class, 'index');
+$routing->post('/moderation', ModerationController::class, 'handleAction');
 $routing->get('/faq', DefaultController::class, 'faq');
 
 $routeFound = $routing->dispatch(
