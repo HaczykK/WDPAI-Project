@@ -29,7 +29,8 @@
   - Semantyczny **HTML5** i czysty **CSS3** (brak Tailwind/Bootstrap).
   - Układy oparte o Flexbox i CSS Grid, zmienne CSS (`:root` / `html[data-theme="dark"]`).
   - Skrypty w czystym JavaScript (ES6+) oraz **Leaflet.js + OpenStreetMap / Nominatim** do obsługi map i geokodowania adresów.
-- **Baza danych:** **PostgreSQL 16** (Alpine) – przygotowana w Dockerze do integracji przez PDO (`pdo_pgsql`).
+- **Baza danych:** **PostgreSQL 16** (Alpine) – zintegrowana przez PDO (`pdo_pgsql`) z natywnymi prepared statements, transakcjami i relacjami 1:1, 1:N oraz M:N.
+- **Autentykacja i role:** sesje PHP (`AuthService`), hashowanie haseł (`password_hash` / `password_verify`), model ról (`player`, `moderator`) + własność ustawki (`organizer_id`), banowanie kont (`is_banned`) oraz panel moderatora (`/moderation`).
 - **Infrastruktura (Docker Compose):**
   - `server` – Nginx 1.25 jako HTTP reverse proxy.
   - `php` – PHP 8.3-FPM.
@@ -76,18 +77,20 @@ docker compose up -d server php
 
 ## 🗺️ Zarejestrowane trasy
 
-- **`/`** oraz **`/login`** (`GET`, `POST`) – ekran logowania (`SecurityController::login`).
-- **`/register`** (`GET`, `POST`) – ekran rejestracji (`SecurityController::register`).
+- **`/`** oraz **`/login`** (`GET`, `POST`) – logowanie z sesją i blokadą zbanowanych kont (`SecurityController::login`).
+- **`/logout`** (`POST`) – wylogowanie i zamknięcie sesji (`SecurityController::logout`).
+- **`/register`** (`GET`, `POST`) – rejestracja w PostgreSQL wraz z domyślnymi ustawieniami i powitalną vlepką `#01` (`SecurityController::register`).
 - **`/forgot-password`** (`GET`, `POST`) – odzyskiwanie hasła (`SecurityController::forgotPassword`).
-- **`/home`** (`GET`) – strona główna / panel gracza (`DefaultController::index`).
+- **`/home`** (`GET`) – strona główna / panel zalogowanego gracza (`DefaultController::index`).
 - **`/region`** (`GET`) – mapa spotów i filtry (`RegionController::show`).
-- **`/locker-room`** (`GET`, `POST`) – szatnia, skład i zrzutki (`LockerRoomController::show`, `handleAction`).
-- **`/profile`** (`GET`) – profil gracza i Ściana Sław (`ProfileController::show`).
+- **`/locker-room`** (`GET`, `POST`) – szatnia, skład, ławka rezerwowych i rozliczanie zrzutek BLIK (`LockerRoomController::show`, `handleAction`).
+- **`/profile`** (`GET`, `POST`) – profil gracza, edycja nicku i notatki (`bio`) oraz Ściana Sław (`ProfileController::show`, `update`).
 - **`/settings`** (`GET`, `POST`) – ustawienia i preferencje (`SettingsController::show`, `update`).
 - **`/game-create`** (`GET`, `POST`) – kreator nowej ustawki (`GameController::create`, `store`).
-- **`/game/{id}`** (`GET`) oraz **`/game/{id}/join`** (`POST`) – szczegóły ustawki i zapisy (`GameController::show`, `join`).
-- **`/faq`** (`GET`) – pomoc, zasady fair-play i regulamin boiska (`DefaultController::faq`).
-- **Obsługa 404** – dla każdej niezdefiniowanej trasy (`DefaultController::notFound`).
+- **`/game/{id}`** (`GET`), **`/game/{id}/join`** (`POST`) oraz **`/game/{id}/delete`** (`POST`) – szczegóły ustawki, zapisy oraz odwoływanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `delete`).
+- **`/moderation`** (`GET`, `POST`) – panel moderatora rejonu (usuwanie fałszywych ustawek, nadawanie roli moderatora, banowanie/odbanowywanie kont; dla pozostałych `403`) (`ModerationController::index`, `handleAction`).
+- **`/faq`** (`GET`) – publiczna pomoc, zasady fair-play i regulamin boiska (`DefaultController::faq`).
+- **Obsługa `403` / `404`** – brak uprawnień (`forbidden.html.php`) oraz nieistniejące trasy (`not-found.html.php`).
 
 ---
 
@@ -103,8 +106,12 @@ docker compose up -d server php
 │   │   └── components/        # Współdzielone komponenty (nav.html.php)
 │   └── index.php              # Front Controller i rejestracja tras
 ├── src/
-│   ├── controllers/           # Kontrolery (App, Default, Game, LockerRoom, Profile, Region, Security, Settings)
-│   └── Routing.php            # Silnik routingu dopasowujący adresy URL
+│   ├── controllers/           # Kontrolery (App, Default, Game, LockerRoom, Moderation, Profile, Region, Security, Settings)
+│   ├── Model/                 # Modele domenowe (Game, GameParticipant, Pitch, Sticker, User, UserSettings)
+│   ├── Repository/            # Repozytoria PDO dla PostgreSQL
+│   ├── Service/               # Serwisy aplikacyjne (AuthService)
+│   ├── Database.php           # Konektor PDO (PostgreSQL)
+│   └── Routing.php            # Silnik routingu z leniwymi fabrykami DI
 ├── .env                       # Zmienne środowiskowe (hasła, porty)
 ├── composer.json              # Konfiguracja autoloadera PSR-4
 ├── docker-compose.yaml        # Definicja kontenerów i usług

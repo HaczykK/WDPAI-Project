@@ -6,20 +6,22 @@ Ten plik jest przewodnikiem dla agentow AI pracujacych w tym repozytorium. Przed
 
 To edukacyjna aplikacja webowa „DoGrywka” (organizacja lokalnych ustawek sportowych, rezerwacji boisk/orlikow oraz zrzutek na obiekty) napisana w czystym PHP 8.3. Korzysta z lekkiej, samodzielnie zaimplementowanej architektury MVC, bez frameworka PHP. Aplikacja dziala w kontenerach Nginx, PHP-FPM i PostgreSQL uruchamianych przez Docker Compose.
 
-Aktualnie aplikacja obsluguje nastepujace trasy (glowne widoki aplikacyjne pobieraja i zapisuja dane w PostgreSQL dla tymczasowego gracza startowego `Kamil_10` ze wzorcem PRG po `POST`, natomiast formularze `SecurityController` dzialaja jeszcze z sama walidacja `POST` przed Etapem 4):
+Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna przez `AuthService`, zapisem/odczytem w PostgreSQL, wzorcem PRG `303` z whitelista kodow `?status=`/`?error=`, kontrola rol `player`/`moderator` oraz wlasnosci ustawki `organizer_id`; jedynie `/forgot-password` czeka jeszcze na wysylke maila przez Mailpit w Etapie 6):
 
-- `/` oraz `/login` (`GET`, `POST`) – logowanie (`SecurityController::login`),
-- `/register` (`GET`, `POST`) – rejestracja (`SecurityController::register`),
+- `/` oraz `/login` (`GET`, `POST`) – logowanie z `password_verify()`, sesja i blokada zbanowanych kont (`SecurityController::login`),
+- `/logout` (`POST`) – wylogowanie, czyszczenie sesji i przekierowanie PRG (`SecurityController::logout`),
+- `/register` (`GET`, `POST`) – rejestracja z `password_hash()`, domyslnymi `user_settings` i powitalna vlepka `#01` w transakcji (`SecurityController::register`),
 - `/forgot-password` (`GET`, `POST`) – formularz odzyskiwania hasla z walidacja adresu e-mail (`SecurityController::forgotPassword`),
-- `/home` (`GET`) – strona glowna / baza gracza z vlepkami i lista ustawek (`DefaultController::index`),
+- `/home` (`GET`) – strona glowna / baza zalogowanego gracza z vlepkami i lista ustawek (`DefaultController::index`),
 - `/region` (`GET`) – wyszukiwarka spotow, filtry dyscyplin i interaktywna mapa Krakowa w OpenStreetMap/Leaflet z geolokalizacja (`RegionController::show`),
-- `/locker-room` (`GET`, `POST`) – szatnia aktywnych ustawek gracza (przelacznik gierek, zrzutka BLIK, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`),
-- `/profile` (`GET`) – profil gracza i Sciana Slaw z vlepkami (`ProfileController::show`),
+- `/locker-room` (`GET`, `POST`) – szatnia aktywnych ustawek gracza (przelacznik gierek, zrzutka BLIK, rozliczanie wplat przez organizatora ustawki lub moderatora, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`),
+- `/profile` (`GET`, `POST`) – profil gracza, edycja nicku i notatki ze skladu (`bio`) oraz Sciana Slaw z vlepkami (`ProfileController::show`, `update`),
 - `/settings` (`GET`, `POST`) – preferencje uzytkownika, suwak zasiegu i numer BLIK (`SettingsController::show`, `update`),
 - `/game-create` (`GET`, `POST`) – kreator nowej ustawki z auto-kalkulatorem zrzutki, mini-mapa Leaflet i geokodowaniem adresu Nominatim (`GameController::create`, `store`),
-- `/game/{id}` (`GET`) oraz `/game/{id}/join` (`POST`) – szczegoly ustawki, sklad i dolaczanie/wypisywanie (`GameController::show`, `join`),
-- `/faq` (`GET`) – pomoc, zasady fair-play i regulamin boiska (`DefaultController::faq`),
-- odpowiedz `404` dla nieznanych tras i nieistniejacych ID gier (`DefaultController::notFound`).
+- `/game/{id}` (`GET`), `/game/{id}/join` (`POST`) oraz `/game/{id}/delete` (`POST`) – szczegoly ustawki, sklad, dolaczanie/wypisywanie oraz odwolywanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `delete`),
+- `/moderation` (`GET`, `POST`) – panel moderatora rejonu (dostepny wylacznie dla roli `moderator`, dla pozostalych `403 Forbidden`): przeglad i usuwanie wszystkich ustawek (w tym prywatnych), nadawanie roli moderatora oraz banowanie/odbanowywanie kont (`ModerationController::index`, `handleAction`),
+- `/faq` (`GET`) – publiczna strona pomocy, zasad fair-play i regulaminu boiska (`DefaultController::faq`),
+- odpowiedzi `403` (`AppController::renderForbidden`, `forbidden.html.php`) oraz `404` (`DefaultController::notFound`, `not-found.html.php`).
 
 ## Stack technologiczny
 
@@ -46,9 +48,10 @@ Aktualnie aplikacja obsluguje nastepujace trasy (glowne widoki aplikacyjne pobie
 │   ├── index.php              # front controller i definicje tras
 │   └── views/                 # szablony widokow (*.html.php) oraz components/nav.html.php
 ├── src/
-│   ├── controllers/           # kontrolery (AppController, DefaultController, GameController, LockerRoomController, ProfileController, RegionController, SecurityController, SettingsController)
+│   ├── controllers/           # kontrolery (AppController, DefaultController, GameController, LockerRoomController, ModerationController, ProfileController, RegionController, SecurityController, SettingsController)
 │   ├── Model/                 # modele domenowe (Game, GameParticipant, Pitch, Sticker, User, UserSettings)
 │   ├── Repository/            # repozytoria PDO (GameRepository, GameParticipantRepository, PitchRepository, StickerRepository, UserRepository, UserSettingsRepository)
+│   ├── Service/               # serwisy aplikacyjne (AuthService - sesja PHP, odczyt zalogowanego gracza, ochrona tras)
 │   ├── Database.php           # konektor PDO (App\Database::connect) dla PostgreSQL
 │   └── Routing.php            # rejestracja i obsluga tras (z leniwymi fabrykami DI)
 ├── .env                       # konfiguracja zmiennych srodowiskowych i portow
@@ -106,7 +109,7 @@ Kontroler powinien byc cienki. Nie umieszczaj w nim zapytan SQL, HTML ani stylow
 
 ### Model
 
-Warstwa schematu PostgreSQL (`docker/db/01-schema.sql`, `docker/db/02-seed.sql`), konektor `src/Database.php` (`App\Database::connect(): PDO`) oraz modele (`src/Model/`) i repozytoria (`src/Repository/`) sa zaimplementowane i podpiete pod glowne trasy aplikacyjne (do czasu Etapu 4 z tymczasowym graczem `Kamil_10`; trasy logowania i rejestracji w `SecurityController` czekaja na Etap 4). Gdy funkcja wymaga trwalego przechowywania danych:
+Warstwa schematu PostgreSQL (`docker/db/01-schema.sql`, `docker/db/02-seed.sql`), konektor `src/Database.php` (`App\Database::connect(): PDO`), serwis sesji `src/Service/AuthService.php` oraz modele (`src/Model/`) i repozytoria (`src/Repository/`) sa zaimplementowane i podpiete pod wszystkie trasy aplikacyjne. Gdy funkcja wymaga trwalego przechowywania danych:
 
 - korzystaj z bazy PostgreSQL przez PDO (`pdo_pgsql`) i istniejacy konektor `src/Database.php` (`connect(): PDO` zasilany zmiennymi `.env` przekazanymi do `php` w `docker-compose.yaml`),
 - wydziel dedykowane klasy modelu (`src/Model/`) i repozytorium (`src/Repository/`), wstrzykujac zaleznosci z `public/index.php` zamiast tworzyc `Database` lub pisac zapytania SQL w kontrolerze,
@@ -168,15 +171,17 @@ Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leafl
    - leniwe wstrzykiwanie zaleznosci w `src/Routing.php` i `public/index.php` (kompozycja `Database -> Repository -> Controller` przez domkniecia bez otwierania polaczenia na trasach statycznych),
    - repozytoria w `src/Repository/` (`PitchRepository`, `GameRepository`, `GameParticipantRepository`, `UserRepository`, `UserSettingsRepository`, `StickerRepository`),
    - podpiecie realnych danych z bazy pod `/home`, `/region`, `/game/{id}`, `/game/{id}/join`, `/game-create`, `/locker-room`, `/profile`, `/settings` oraz przekierowania PRG (`303 See Other`) z whitelista kodow `?status=` / `?error=` (z tymczasowym graczem startowym `Kamil_10` do czasu Etapu 4).
-4. **Autentykacja, sesje i role *(kolejny etap)*:**
-   - rejestracja do bazy (`password_hash`), logowanie (`password_verify`), obsluga `$_SESSION`, trasa `/logout`,
-   - role uzytkownikow (np. gracz / organizator / moderator rejonu) i ochrona prywatnych tras przed niezalogowanymi.
-5. **Dynamiczna walidacja JS oraz `fetch` API (JSON):**
+4. **Autentykacja, sesje i role *(ukonczone)*:**
+   - serwis sesji `src/Service/AuthService.php` z leniwym wstrzykiwaniem DI, `session_regenerate_id(true)` przy logowaniu oraz natychmiastowym wylogowaniem zbanowanych kont,
+   - transakcyjna rejestracja (`POST /register`) z `password_hash()`, domyslnymi `user_settings` i powitalna vlepka `#01`, logowanie (`POST /login` z `password_verify()`), wylogowanie (`POST /logout`) oraz edycja profilu (`POST /profile`: nick i `bio`),
+   - ochrona wszystkich prywatnych tras przed niezalogowanymi (redirect PRG `303` na `/login?error=auth_required`), przy zachowaniu publicznych tras bez polaczenia z baza (`/faq`, `404`),
+   - model rol `player` + `moderator` (RBAC) oraz wlasnosc ustawki (`games.organizer_id`): widok `403 Forbidden` (`forbidden.html.php`), rozliczanie zrzutek BLIK w Szatni i usuwanie ustawki (`POST /game/{id}/delete`) dla organizatora lub moderatora oraz panel moderatora `/moderation` (usuwanie wszystkich ustawek, nadawanie roli moderatora, banowanie/odbanowywanie kont przez `users.is_banned`).
+5. **Dynamiczna walidacja JS oraz `fetch` API (JSON) *(kolejny etap)*:**
    - walidacja formularzy po stronie klienta (`register`, `login`, `game-create`),
    - endpointy JSON (np. `/api/games` pod mape w `/region`) i asynchroniczne operacje przez `fetch()`.
 6. **Bezpieczenstwo, uslugi dodatkowe i finalizacja:**
-   - tokeny CSRF w formularzach `POST`, prepared statements w PDO, `session_regenerate_id(true)` i bezpieczne flagi ciasteczek sesji,
-   - wysylka maila powitalnego przez Mailpit po rejestracji, upload avatara uzytkownika,
+   - tokeny CSRF w formularzach `POST`, audyt prepared statements i flag ciasteczek sesji,
+   - wysylka maila powitalnego i resetu hasla przez Mailpit, upload avatara uzytkownika,
    - koncowy audyt WCAG, eksport bazy i aktualizacja dokumentacji.
 
 ## Uruchamianie projektu
