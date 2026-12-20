@@ -75,6 +75,7 @@ $routing = new Routing([
 
         return new ProfileController(
             $getAuthService(),
+            new UserRepository($connection),
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             new GameParticipantRepository($connection),
@@ -133,6 +134,7 @@ $routing->get('/region', RegionController::class, 'show');
 $routing->get('/locker-room', LockerRoomController::class, 'show');
 $routing->post('/locker-room', LockerRoomController::class, 'handleAction');
 $routing->get('/profile', ProfileController::class, 'show');
+$routing->post('/profile', ProfileController::class, 'update');
 $routing->get('/settings', SettingsController::class, 'show');
 $routing->post('/settings', SettingsController::class, 'update');
 $routing->get('/game-create', GameController::class, 'create');

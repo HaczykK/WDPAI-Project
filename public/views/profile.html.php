@@ -39,6 +39,10 @@
         $stickerTotal = count($stickerList);
         $stickerAvailable = (int) ($totalStickersAvailable ?? $stickerTotal);
         $lastUnlocked = (string) ($lastUnlockedLabel ?? 'AKTYWNA KOLEKCJA');
+        $isEditOpen = !empty($editOpen);
+        $editFormData = $editForm ?? ['nickname' => $nickname, 'bio' => $note];
+        $editNickname = (string) ($editFormData['nickname'] ?? $nickname);
+        $editBio = (string) ($editFormData['bio'] ?? $note);
     ?>
 
     <header class="app-header profile-top-header">
@@ -69,6 +73,18 @@
     <main class="profile-layout">
         <!-- Lewa kolumna: Karta gracza, notatka ze składu i stała ekipa -->
         <aside class="profile-sidebar-column">
+            <?php if (!empty($errorMessage)): ?>
+                <div class="auth-alert auth-alert-error" role="alert">
+                    <span class="alert-icon" aria-hidden="true">⚠️</span>
+                    <span class="alert-message"><?= htmlspecialchars((string) $errorMessage, ENT_QUOTES, 'UTF-8') ?></span>
+                </div>
+            <?php elseif (!empty($statusMessage)): ?>
+                <div class="auth-alert auth-alert-success" role="status">
+                    <span class="alert-icon" aria-hidden="true">✔</span>
+                    <span class="alert-message"><?= htmlspecialchars((string) $statusMessage, ENT_QUOTES, 'UTF-8') ?></span>
+                </div>
+            <?php endif; ?>
+
             <article class="profile-hero-card">
                 <div class="profile-hero-top">
                     <div class="profile-avatar-box">
@@ -77,25 +93,6 @@
                     </div>
 
                     <div class="profile-identity">
-                        <div class="profile-actions-row">
-                            <a href="/settings" class="profile-action-btn">
-                                <span aria-hidden="true">✏️</span>
-                                <span>EDYTUJ</span>
-                            </a>
-                            <?php if ($isModerator): ?>
-                                <a href="/moderation" class="profile-action-btn profile-action-moderator">
-                                    <span aria-hidden="true">🛡️</span>
-                                    <span>MODERACJA</span>
-                                </a>
-                            <?php endif; ?>
-                            <form method="POST" action="/logout" class="profile-logout-form">
-                                <button type="submit" class="profile-action-btn profile-action-logout">
-                                    <span aria-hidden="true">↪</span>
-                                    <span>WYLOGUJ SIĘ</span>
-                                </button>
-                            </form>
-                        </div>
-
                         <h2 class="profile-nickname"><?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?></h2>
                         <p class="profile-rank-line">
                             <span class="online-dot" aria-hidden="true"></span>
@@ -106,6 +103,28 @@
                             <span><?= htmlspecialchars($sector, ENT_QUOTES, 'UTF-8') ?> • <?= htmlspecialchars($block, ENT_QUOTES, 'UTF-8') ?></span>
                         </p>
                     </div>
+                </div>
+
+                <div class="profile-actions-row">
+                    <a
+                        href="<?= $isEditOpen ? '/profile' : '/profile?edit=1#profile-edit-section' ?>"
+                        class="profile-action-btn profile-action-edit<?= $isEditOpen ? ' is-active' : '' ?>"
+                    >
+                        <span aria-hidden="true"><?= $isEditOpen ? '✕' : '✏️' ?></span>
+                        <span><?= $isEditOpen ? 'ZAMKNIJ EDYCJĘ' : 'EDYTUJ PROFIL' ?></span>
+                    </a>
+                    <?php if ($isModerator): ?>
+                        <a href="/moderation" class="profile-action-btn profile-action-moderator">
+                            <span aria-hidden="true">🛡️</span>
+                            <span>PANEL MODERATORA</span>
+                        </a>
+                    <?php endif; ?>
+                    <form method="POST" action="/logout" class="profile-logout-form">
+                        <button type="submit" class="profile-action-btn profile-action-logout">
+                            <span aria-hidden="true">↪</span>
+                            <span>WYLOGUJ SIĘ</span>
+                        </button>
+                    </form>
                 </div>
 
                 <div class="profile-attendance-box">
@@ -137,6 +156,57 @@
                     </div>
                 </div>
             </article>
+
+            <?php if ($isEditOpen): ?>
+                <section id="profile-edit-section" class="profile-edit-card" aria-labelledby="profile-edit-heading">
+                    <div class="profile-edit-header">
+                        <h3 id="profile-edit-heading" class="profile-edit-title">
+                            <span aria-hidden="true">✏️</span>
+                            <span>EDYCJA PROFILU</span>
+                        </h3>
+                        <a href="/profile" class="profile-edit-close" aria-label="Zamknij edycję profilu">✕</a>
+                    </div>
+
+                    <form method="POST" action="/profile" class="profile-edit-form" novalidate>
+                        <div class="profile-edit-field">
+                            <label for="profile-edit-nickname" class="profile-edit-label">NICK GRACZA</label>
+                            <input
+                                type="text"
+                                id="profile-edit-nickname"
+                                name="nickname"
+                                class="profile-edit-input"
+                                value="<?= htmlspecialchars($editNickname, ENT_QUOTES, 'UTF-8') ?>"
+                                minlength="3"
+                                maxlength="30"
+                                required
+                                autocomplete="username"
+                            >
+                            <span class="profile-edit-hint">3–30 znaków (litery, cyfry, _). Po zmianie logujesz się nowym nickiem lub e-mailem.</span>
+                        </div>
+
+                        <div class="profile-edit-field">
+                            <label for="profile-edit-bio" class="profile-edit-label">NOTATKA ZE SKŁADU (BIO)</label>
+                            <textarea
+                                id="profile-edit-bio"
+                                name="bio"
+                                class="profile-edit-textarea"
+                                rows="3"
+                                maxlength="240"
+                                placeholder="np. Zbiórka 15 minut przed gwizdkiem, mam piłkę meczową."
+                            ><?= htmlspecialchars($editBio, ENT_QUOTES, 'UTF-8') ?></textarea>
+                            <span class="profile-edit-hint">Maksymalnie 240 znaków (opcjonalne).</span>
+                        </div>
+
+                        <div class="profile-edit-actions">
+                            <button type="submit" class="profile-edit-save-btn">
+                                <span aria-hidden="true">✔</span>
+                                <span>ZAPISZ ZMIANY</span>
+                            </button>
+                            <a href="/profile" class="profile-edit-cancel-btn">ANULUJ</a>
+                        </div>
+                    </form>
+                </section>
+            <?php endif; ?>
 
             <article class="profile-squad-card">
                 <div class="squad-card-header">

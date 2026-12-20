@@ -102,6 +102,18 @@ final class UserRepository
         return $statement->fetchColumn() !== false;
     }
 
+    public function existsByNicknameExcludingUser(string $nickname, int $excludeUserId): bool
+    {
+        $statement = $this->connection->prepare(
+            'SELECT 1 FROM users WHERE LOWER(nickname) = LOWER(:nickname) AND id <> :exclude_id LIMIT 1',
+        );
+        $statement->bindValue(':nickname', trim($nickname), PDO::PARAM_STR);
+        $statement->bindValue(':exclude_id', $excludeUserId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchColumn() !== false;
+    }
+
     public function existsByEmail(string $email): bool
     {
         $statement = $this->connection->prepare(
@@ -225,6 +237,23 @@ final class UserRepository
              WHERE id = :id',
         );
         $statement->bindValue(':is_banned', $isBanned, PDO::PARAM_BOOL);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
+    public function updateProfile(int $userId, string $nickname, ?string $bio): bool
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE users
+             SET nickname = :nickname,
+                 bio = :bio,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id',
+        );
+        $statement->bindValue(':nickname', trim($nickname), PDO::PARAM_STR);
+        $statement->bindValue(':bio', $bio, $bio === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
         $statement->bindValue(':id', $userId, PDO::PARAM_INT);
         $statement->execute();
 

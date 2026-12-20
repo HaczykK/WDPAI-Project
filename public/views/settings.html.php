@@ -92,7 +92,7 @@
                 </div>
             </div>
 
-            <a href="/profile" class="settings-edit-profile-link" aria-label="Przejdź do profilu gracza">
+            <a href="/profile?edit=1#profile-edit-section" class="settings-edit-profile-link" aria-label="Edytuj profil gracza">
                 <span aria-hidden="true">✏️</span>
                 <span class="settings-edit-profile-text">EDYTUJ PROFIL</span>
             </a>
