@@ -177,12 +177,21 @@ Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leafl
    - ochrona wszystkich prywatnych tras przed niezalogowanymi (redirect PRG `303` na `/login?error=auth_required`), przy zachowaniu publicznych tras bez polaczenia z baza (`/faq`, `404`),
    - model rol `player` + `moderator` (RBAC) oraz wlasnosc ustawki (`games.organizer_id`): widok `403 Forbidden` (`forbidden.html.php`), rozliczanie zrzutek BLIK w Szatni i usuwanie ustawki (`POST /game/{id}/delete`) dla organizatora lub moderatora oraz panel moderatora `/moderation` (usuwanie wszystkich ustawek, nadawanie roli moderatora, banowanie/odbanowywanie kont przez `users.is_banned`).
 5. **Dynamiczna walidacja JS oraz `fetch` API (JSON) *(kolejny etap)*:**
-   - walidacja formularzy po stronie klienta (`register`, `login`, `game-create`),
-   - endpointy JSON (np. `/api/games` pod mape w `/region`) i asynchroniczne operacje przez `fetch()`.
-6. **Bezpieczenstwo, uslugi dodatkowe i finalizacja:**
-   - tokeny CSRF w formularzach `POST`, audyt prepared statements i flag ciasteczek sesji,
-   - wysylka maila powitalnego i resetu hasla przez Mailpit, upload avatara uzytkownika,
-   - koncowy audyt WCAG, eksport bazy i aktualizacja dokumentacji.
+   - walidacja formularzy po stronie klienta (`login`, `register`, `game-create`) z czytelnymi komunikatami i manipulacja DOM,
+   - endpointy JSON obslugujace zarowno `GET`, jak i `POST` przez `fetch()` bez pelnego przeladowania strony (np. `GET /api/games` pod mape, „Spot dnia” i liste kafelkow w `/region` oraz asynchroniczny `POST` dla wybranej akcji typu zapis/wypisanie lub potwierdzenie wplaty BLIK) ze stanem ladowania, obsluga kodow HTTP i bledow,
+   - usprawnienia UX w `/region`: klikniecie pina zostaje na mapie z otwartym popupem i linkiem do ustawki (bez scrollowania w dol), panel filtrow przy wyszukiwarce (np. darmowe `0 PLN`, wolne miejsca), wieksza mapa na mobile oraz wykorzystanie promienia radaru z `/settings`.
+6. **Bezpieczenstwo, uslugi dodatkowe i porzadki architektoniczne:**
+   - tokeny CSRF we wszystkich formularzach `POST`, audyt bezpieczenstwa (Security Bingo) oraz dedykowany wyzwalacz lub widok SQL w `docker/db/01-schema.sql`,
+   - wysylka wiadomosci e-mail przez SMTP / PHPMailer z konfiguracja w `.env` i podgladem w Mailpit (np. mail powitalny po rejestracji, reset hasla),
+   - bezpieczny upload zdjecia profilowego (walidacja rozmiaru, rzeczywistego MIME i rozszerzenia, unikalna nazwa pliku, zapis w dedykowanym katalogu uploadow, sciezka wzgledna w `users.avatar_path`),
+   - zadanie cykliczne CRON (np. wysylka przypomnien o nadchodzacych ustawkach lub porzadkowanie wygaslych danych z logowaniem wynikow i odpornoscia na ponowienie),
+   - eliminacja powtorzen w szablonach (wspolne komponenty `head` / `footer`) i helperach, dodanie bezpiecznego `.env.example` oraz dopracowanie `docker-compose.yaml` / `Dockerfile` pod powtarzalne uruchomienie na czystym srodowisku (bez wymogu GPU dla `ollama`, z gotowym autoloaderem Composera).
+7. **Tlumaczenia (PL/EN), testy jednostkowe, finalizacja i wdrozenie:**
+   - obsluga jezyka polskiego i angielskiego (wydzielony mechanizm/katalog tlumaczen obejmujacy rowniez walidacje i komunikaty bledow),
+   - uruchamialne, izolowane testy jednostkowe dla istotnej logiki backendu (przypadki poprawne i bledne) z udokumentowanym poleceniem uruchomienia,
+   - koncowy audyt WCAG (raport Lighthouse / axe / WAVE z data, wynikiem, zrzutem i opisem poprawek w `readme.md`),
+   - rozbudowa `readme.md` (diagram ERD w Mermaid `erDiagram`, opis architektury i przeplywu, dane kont demo, realne zrzuty ekranu, tabela Security Bingo z dowodami, instrukcja testow i aktualny eksport `.sql`),
+   - wdrozenie publiczne (deploy z galezi `main` z baza, uploadami i konfiguracja srodowiskowa) oraz link i krotki opis wdrozenia w `readme.md`.
 
 ## Uruchamianie projektu
 
