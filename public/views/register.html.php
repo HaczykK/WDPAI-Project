@@ -16,7 +16,7 @@
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
-    <link rel="stylesheet" href="/css/style.css?v=2">
+    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
 </head>
 <body class="auth-body">
     <!-- Pasek nawigacyjny na ekranie rejestracji -->
@@ -104,7 +104,13 @@
                         </div>
                     <?php endif; ?>
 
-                    <form method="POST" action="/register" class="auth-form" novalidate>
+                    <!-- Komunikat walidacji po stronie klienta -->
+                    <div id="register-client-alert" class="auth-alert auth-alert-error" role="alert" hidden>
+                        <span class="alert-icon" aria-hidden="true">⚠️</span>
+                        <span class="alert-message"></span>
+                    </div>
+
+                    <form method="POST" action="/register" id="register-form" class="auth-form" novalidate>
                         <!-- Pole: Nick / Login -->
                         <div class="form-group">
                             <label for="register-nickname" class="form-label">NICK / LOGIN</label>
@@ -119,8 +125,10 @@
                                     value="<?= htmlspecialchars((string) ($oldInput['nickname'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                     required
                                     autocomplete="username"
+                                    aria-describedby="register-nickname-error"
                                 >
                             </div>
+                            <p id="register-nickname-error" class="field-error" role="alert" hidden></p>
                         </div>
 
                         <!-- Pole: Adres e-mail -->
@@ -137,8 +145,10 @@
                                     value="<?= htmlspecialchars((string) ($oldInput['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                     required
                                     autocomplete="email"
+                                    aria-describedby="register-email-error"
                                 >
                             </div>
+                            <p id="register-email-error" class="field-error" role="alert" hidden></p>
                         </div>
 
                         <!-- Pole: Hasło -->
@@ -154,17 +164,26 @@
                                     placeholder="Minimum 8 znaków"
                                     required
                                     autocomplete="new-password"
+                                    aria-describedby="register-password-strength-label register-password-error"
                                 >
                                 <button
                                     type="button"
                                     class="input-action-btn"
+                                    data-toggle-password="register-password"
                                     aria-label="Pokaż lub ukryj hasło"
+                                    aria-pressed="false"
                                     title="Pokaż / ukryj hasło"
-                                    onclick="const p = document.getElementById('register-password'); p.type = p.type === 'password' ? 'text' : 'password';"
                                 >
                                     <span aria-hidden="true">👁</span>
                                 </button>
                             </div>
+                            <div id="register-password-strength" class="password-strength" hidden>
+                                <div class="password-strength-track" aria-hidden="true">
+                                    <div id="register-password-strength-fill" class="password-strength-fill"></div>
+                                </div>
+                                <span id="register-password-strength-label" class="password-strength-label" aria-live="polite"></span>
+                            </div>
+                            <p id="register-password-error" class="field-error" role="alert" hidden></p>
                         </div>
 
                         <!-- Pole: Powtórz hasło -->
@@ -180,26 +199,38 @@
                                     placeholder="Powtórz hasło"
                                     required
                                     autocomplete="new-password"
+                                    aria-describedby="register-password-confirm-error"
                                 >
                                 <button
                                     type="button"
                                     class="input-action-btn"
+                                    data-toggle-password="register-password-confirm"
                                     aria-label="Pokaż lub ukryj powtórzone hasło"
+                                    aria-pressed="false"
                                     title="Pokaż / ukryj hasło"
-                                    onclick="const p = document.getElementById('register-password-confirm'); p.type = p.type === 'password' ? 'text' : 'password';"
                                 >
                                     <span aria-hidden="true">👁</span>
                                 </button>
                             </div>
+                            <p id="register-password-confirm-error" class="field-error" role="alert" hidden></p>
                         </div>
 
                         <!-- Opcje: Akceptacja zasad -->
                         <div class="form-options-row">
                             <label class="form-checkbox-label">
-                                <input type="checkbox" name="accept_terms" value="1" class="form-checkbox" required>
+                                <input
+                                    type="checkbox"
+                                    id="register-accept-terms"
+                                    name="accept_terms"
+                                    value="1"
+                                    class="form-checkbox"
+                                    required
+                                    aria-describedby="register-terms-error"
+                                >
                                 <span>Akceptuję zasady rejonu i regulamin</span>
                             </label>
                         </div>
+                        <p id="register-terms-error" class="field-error" role="alert" hidden></p>
 
                         <!-- Przycisk zatwierdzenia formularza -->
                         <button type="submit" class="btn-auth-submit">
@@ -246,7 +277,8 @@
         </div>
     </main>
 
-    <!-- Skrypt obsługujący motyw (Light / Dark mode) -->
+    <!-- Skrypty obsługujące motyw i dynamiczną walidację rejestracji -->
     <script src="/js/theme.js" defer></script>
+    <script src="/js/auth-register.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/auth-register.js') ?>" defer></script>
 </body>
 </html>
