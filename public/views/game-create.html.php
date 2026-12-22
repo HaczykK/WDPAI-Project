@@ -120,7 +120,13 @@
             </div>
         <?php endif; ?>
 
-        <form method="POST" action="/game-create" class="create-form" novalidate>
+        <!-- Komunikat walidacji po stronie klienta -->
+        <div id="create-client-alert" class="auth-alert auth-alert-error" role="alert" hidden>
+            <span class="alert-icon" aria-hidden="true">⚠️</span>
+            <span class="alert-message"></span>
+        </div>
+
+        <form method="POST" action="/game-create" id="game-create-form" class="create-form" novalidate>
             <div class="create-grid">
                 <!-- Lewa kolumna: 4 kroki kreatora -->
                 <div class="create-steps-column">
@@ -228,9 +234,12 @@
                                     id="create-title"
                                     name="title"
                                     class="create-input"
+                                    maxlength="120"
                                     placeholder="np. Wieczorne 6v6 na Orliku lub Planszówki przy herbacie"
                                     value="<?= htmlspecialchars($titleValue, ENT_QUOTES, 'UTF-8') ?>"
+                                    aria-describedby="create-title-error"
                                 >
+                                <p id="create-title-error" class="field-error" role="alert" hidden></p>
                             </div>
 
                             <div class="create-field-group">
@@ -246,6 +255,7 @@
                                             placeholder="np. Orlik przy ul. Reymonta 22, Kraków"
                                             value="<?= htmlspecialchars($locationValue, ENT_QUOTES, 'UTF-8') ?>"
                                             required
+                                            aria-describedby="create-location-error"
                                         >
                                     </div>
                                     <button type="button" id="create-geocode-btn" class="create-find-pin-btn">
@@ -253,6 +263,7 @@
                                         <span>ZNAJDŹ NA MAPIE</span>
                                     </button>
                                 </div>
+                                <p id="create-location-error" class="field-error" role="alert" hidden></p>
                             </div>
 
                             <div class="create-datetime-grid">
@@ -265,7 +276,9 @@
                                         class="create-input"
                                         value="<?= htmlspecialchars($dateValue, ENT_QUOTES, 'UTF-8') ?>"
                                         required
+                                        aria-describedby="create-date-error"
                                     >
+                                    <p id="create-date-error" class="field-error" role="alert" hidden></p>
                                 </div>
 
                                 <div class="create-field-group">
@@ -277,16 +290,19 @@
                                         class="create-input"
                                         value="<?= htmlspecialchars($timeValue, ENT_QUOTES, 'UTF-8') ?>"
                                         required
+                                        aria-describedby="create-time-error"
                                     >
+                                    <p id="create-time-error" class="field-error" role="alert" hidden></p>
                                 </div>
 
                                 <div class="create-field-group">
                                     <label for="create-duration" class="create-field-label">CZAS GRY</label>
-                                    <select id="create-duration" name="duration" class="create-select">
+                                    <select id="create-duration" name="duration" class="create-select" aria-describedby="create-duration-error">
                                         <option value="60" <?= $durationValue === 60 ? 'selected' : '' ?>>60 minut</option>
                                         <option value="90" <?= $durationValue === 90 ? 'selected' : '' ?>>90 minut (Standard)</option>
                                         <option value="120" <?= $durationValue === 120 ? 'selected' : '' ?>>120 minut</option>
                                     </select>
+                                    <p id="create-duration-error" class="field-error" role="alert" hidden></p>
                                 </div>
                             </div>
 
@@ -308,6 +324,7 @@
                                         <?= number_format($latValue, 4, '.', '') ?>, <?= number_format($lngValue, 4, '.', '') ?>
                                     </span>
                                 </div>
+                                <p id="create-coords-error" class="field-error" role="alert" hidden></p>
                             </div>
                         </div>
                     </section>
@@ -338,11 +355,13 @@
                                                 max="40"
                                                 value="<?= $playersLimit ?>"
                                                 required
+                                                aria-describedby="create-players-limit-error"
                                             >
                                             <span class="stepper-unit">OSÓB ŁĄCZNIE</span>
                                         </div>
                                         <button type="button" class="stepper-btn" data-stepper="plus" aria-label="Zwiększ limit graczy">+</button>
                                     </div>
+                                    <p id="create-players-limit-error" class="field-error" role="alert" hidden></p>
                                 </div>
 
                                 <div class="create-cost-box">
@@ -358,10 +377,12 @@
                                             step="1"
                                             value="<?= $totalCost ?>"
                                             required
+                                            aria-describedby="create-total-cost-error"
                                         >
                                         <span class="cost-currency">PLN</span>
                                     </div>
                                     <span class="cost-hint">Wpisz 0 PLN, jeśli boisko jest całkowicie bezpłatne.</span>
+                                    <p id="create-total-cost-error" class="field-error" role="alert" hidden></p>
                                 </div>
                             </div>
 
