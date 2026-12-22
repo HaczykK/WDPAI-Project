@@ -131,6 +131,7 @@ $routing->get('/home', DefaultController::class, 'index', static function () use
     );
 });
 $routing->get('/region', RegionController::class, 'show');
+$routing->get('/api/games', RegionController::class, 'apiGames');
 $routing->get('/locker-room', LockerRoomController::class, 'show');
 $routing->post('/locker-room', LockerRoomController::class, 'handleAction');
 $routing->get('/profile', ProfileController::class, 'show');
