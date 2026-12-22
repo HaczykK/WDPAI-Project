@@ -7847,3 +7847,208 @@ body.faq-body {
         flex-shrink: 0;
     }
 }
+
+/* ==========================================================================
+   Walidacja formularzy po stronie klienta i stany ładowania (Etap 5)
+   ========================================================================== */
+.auth-alert[hidden],
+.field-error[hidden],
+.password-strength[hidden],
+.async-status-banner[hidden] {
+    display: none;
+}
+
+.field-error {
+    margin: 4px 0 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--color-primary);
+}
+
+.field-error::before {
+    content: "⚠";
+    flex-shrink: 0;
+    line-height: 1.25;
+}
+
+.input-wrapper.is-invalid,
+.create-input.is-invalid,
+.create-input-with-icon.is-invalid,
+.create-select.is-invalid,
+.create-textarea.is-invalid,
+.create-stepper-box.is-invalid,
+.create-cost-box.is-invalid {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px var(--color-primary-glow);
+}
+
+.input-wrapper.is-valid,
+.create-input.is-valid,
+.create-input-with-icon.is-valid,
+.create-select.is-valid,
+.create-textarea.is-valid {
+    border-color: var(--color-accent);
+}
+
+.form-checkbox-label.is-invalid {
+    color: var(--color-primary);
+}
+
+.form-checkbox-label.is-invalid .form-checkbox {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.input-wrapper.is-invalid:focus-within,
+.create-input.is-invalid:focus-visible,
+.create-select.is-invalid:focus-visible,
+.create-textarea.is-invalid:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* Wskaźnik siły hasła w rejestracji */
+.password-strength {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.password-strength-track {
+    width: 100%;
+    height: 5px;
+    border-radius: var(--border-radius-full);
+    background-color: var(--color-border);
+    overflow: hidden;
+}
+
+.password-strength-fill {
+    height: 100%;
+    width: 0;
+    border-radius: var(--border-radius-full);
+    background-color: var(--color-primary);
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.password-strength-fill.is-weak {
+    background-color: var(--color-primary);
+}
+
+.password-strength-fill.is-medium {
+    background-color: #f59e0b;
+}
+
+.password-strength-fill.is-strong {
+    background-color: #10b981;
+}
+
+.password-strength-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+}
+
+.password-strength-label.is-weak {
+    color: var(--color-primary);
+}
+
+.password-strength-label.is-medium {
+    color: #d97706;
+}
+
+html[data-theme="dark"] .password-strength-label.is-medium {
+    color: #fbbf24;
+}
+
+.password-strength-label.is-strong {
+    color: #059669;
+}
+
+html[data-theme="dark"] .password-strength-label.is-strong {
+    color: #34d399;
+}
+
+/* Stany ładowania dla zapytań asynchronicznych fetch() */
+@keyframes dogrywka-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.loading-spinner {
+    display: inline-block;
+    width: 0.9em;
+    height: 0.9em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: dogrywka-spin 0.65s linear infinite;
+    flex-shrink: 0;
+}
+
+button.is-loading,
+.is-loading {
+    opacity: 0.72;
+    cursor: wait;
+}
+
+[aria-busy="true"].async-loading-target {
+    opacity: 0.68;
+    transition: opacity 0.18s ease;
+}
+
+.async-status-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--border-radius-sm);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.async-status-banner.is-loading-state {
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent);
+}
+
+.async-status-banner.is-error-state {
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-primary);
+    color: var(--color-primary);
+}
+
+.async-retry-btn {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: var(--border-radius-sm);
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.async-retry-btn:hover {
+    background-color: var(--color-surface-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-spinner {
+        animation: none;
+    }
+
+    .password-strength-fill,
+    [aria-busy="true"].async-loading-target {
+        transition: none;
+    }
+}
