@@ -130,7 +130,8 @@ final class GameRepository
     }
 
     /**
-     * Pobiera publiczne ustawki z opcjonalnym filtrowaniem po dyscyplinie i frazie.
+     * Pobiera publiczne ustawki z opcjonalnym filtrowaniem po dyscyplinie, frazie,
+     * zerowym koszcie oraz dostępności wolnych miejsc w składzie.
      *
      * @return list<array{
      *     game: Game,
@@ -145,6 +146,8 @@ final class GameRepository
         ?string $sportKey = null,
         string $searchQuery = '',
         ?int $limit = null,
+        bool $onlyFree = false,
+        bool $onlyAvailable = false,
     ): array {
         $conditions = [
             "g.visibility = 'public'",
@@ -164,10 +167,19 @@ final class GameRepository
             $params[':query'] = ['%' . $escaped . '%', PDO::PARAM_STR];
         }
 
+        if ($onlyFree) {
+            $conditions[] = 'g.total_cost = 0';
+        }
+
         $sql = self::ENRICHED_SELECT
             . ' WHERE ' . implode(' AND ', $conditions)
-            . self::ENRICHED_GROUP_BY
-            . ' ORDER BY g.starts_at ASC, g.id ASC';
+            . self::ENRICHED_GROUP_BY;
+
+        if ($onlyAvailable) {
+            $sql .= " HAVING COALESCE(COUNT(gp.id) FILTER (WHERE gp.status = 'squad'), 0) < g.players_limit";
+        }
+
+        $sql .= ' ORDER BY g.starts_at ASC, g.id ASC';
 
         if ($limit !== null && $limit > 0) {
             $sql .= ' LIMIT :limit';
