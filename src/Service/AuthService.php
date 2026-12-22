@@ -71,6 +71,7 @@ final class AuthService
 
         $this->resolvedUser = $user;
         $this->userResolved = true;
+        $this->loggedOutBecauseBanned = false;
     }
 
     public function logout(): void
@@ -181,6 +182,11 @@ final class AuthService
         $errorCode = $this->loggedOutBecauseBanned ? 'account_banned' : 'auth_required';
         header('Location: /login?error=' . $errorCode, true, 303);
         exit;
+    }
+
+    public function wasLoggedOutBecauseBanned(): bool
+    {
+        return $this->loggedOutBecauseBanned;
     }
 
     public function hasRole(string ...$roles): bool
