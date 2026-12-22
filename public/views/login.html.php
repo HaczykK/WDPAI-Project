@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Zaloguj się')) ?></title>
+    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Zaloguj się'), ENT_QUOTES, 'UTF-8') ?></title>
     <!-- Czcionki miejskie / markerowe dla nagłówków -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,7 +16,7 @@
             document.documentElement.setAttribute('data-theme', theme);
         })();
     </script>
-    <link rel="stylesheet" href="/css/style.css?v=2">
+    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
 </head>
 <body class="auth-body">
     <!-- Pasek nawigacyjny na ekranie logowania -->
@@ -107,7 +107,13 @@
                         </div>
                     <?php endif; ?>
 
-                    <form method="POST" action="/login" class="auth-form" novalidate>
+                    <!-- Komunikat walidacji po stronie klienta -->
+                    <div id="login-client-alert" class="auth-alert auth-alert-error" role="alert" hidden>
+                        <span class="alert-icon" aria-hidden="true">⚠️</span>
+                        <span class="alert-message"></span>
+                    </div>
+
+                    <form method="POST" action="/login" id="login-form" class="auth-form" novalidate>
                         <!-- Pole: E-mail lub login -->
                         <div class="form-group">
                             <label for="login-field" class="form-label">E-MAIL LUB LOGIN</label>
@@ -122,8 +128,10 @@
                                     value="<?= htmlspecialchars((string) ($oldInput['login'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                     required
                                     autocomplete="username"
+                                    aria-describedby="login-field-error"
                                 >
                             </div>
+                            <p id="login-field-error" class="field-error" role="alert" hidden></p>
                         </div>
 
                         <!-- Pole: Hasło -->
@@ -142,17 +150,20 @@
                                     placeholder="••••••••••••"
                                     required
                                     autocomplete="current-password"
+                                    aria-describedby="password-field-error"
                                 >
                                 <button
                                     type="button"
                                     class="input-action-btn"
+                                    data-toggle-password="password-field"
                                     aria-label="Pokaż lub ukryj hasło"
+                                    aria-pressed="false"
                                     title="Pokaż / ukryj hasło"
-                                    onclick="const p = document.getElementById('password-field'); p.type = p.type === 'password' ? 'text' : 'password';"
                                 >
                                     <span aria-hidden="true">👁</span>
                                 </button>
                             </div>
+                            <p id="password-field-error" class="field-error" role="alert" hidden></p>
                         </div>
 
                         <!-- Opcje: Zapamiętaj mnie -->
@@ -208,7 +219,8 @@
         </div>
     </main>
 
-    <!-- Skrypt obsługujący motyw (Light / Dark mode) -->
+    <!-- Skrypty obsługujące motyw i dynamiczną walidację logowania -->
     <script src="/js/theme.js" defer></script>
+    <script src="/js/auth-login.js?v=<?= (int) filemtime(dirname(__DIR__) . '/js/auth-login.js') ?>" defer></script>
 </body>
 </html>
