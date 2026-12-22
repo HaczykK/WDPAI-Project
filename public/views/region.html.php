@@ -38,6 +38,11 @@
         $counts = $categoryCounts ?? [];
         $query = (string) ($searchQuery ?? '');
         $activeSport = (string) ($selectedSport ?? 'all');
+        $isOnlyFree = !empty($onlyFree);
+        $isOnlyAvailable = !empty($onlyAvailable);
+        $isWithinRadius = !isset($withinRadius) || !empty($withinRadius);
+        $activeExtraFiltersCount = ($isOnlyFree ? 1 : 0) + ($isOnlyAvailable ? 1 : 0) + (!$isWithinRadius ? 1 : 0);
+        $isFilterPanelOpen = $activeExtraFiltersCount > 0;
         $featured = $featuredSpot ?? null;
         $spots = $otherSpots ?? [];
         $pinsJson = json_encode($mapSpots ?? [], JSON_UNESCAPED_UNICODE);
@@ -79,7 +84,7 @@
         <!-- Pasek wyszukiwania i filtry kategorii -->
         <section class="region-toolbar" aria-label="Wyszukiwanie i filtrowanie spotów">
             <div class="region-search-bar-row">
-                <form method="GET" action="/region" class="region-search-form" role="search">
+                <form method="GET" action="/region" id="region-search-form" class="region-search-form" role="search">
                     <label for="region-search-input" class="visually-hidden">Szukaj boiska, orlika lub klatki</label>
                     <span class="region-search-icon" aria-hidden="true">🔍</span>
                     <input
@@ -91,20 +96,88 @@
                         value="<?= htmlspecialchars($query, ENT_QUOTES, 'UTF-8') ?>"
                     >
                     <input type="hidden" name="sport" value="<?= htmlspecialchars($activeSport, ENT_QUOTES, 'UTF-8') ?>">
-                    <button type="submit" class="region-search-submit" aria-label="Filtruj rejon" title="Filtruj">
+                    <button
+                        type="button"
+                        id="region-filters-toggle"
+                        class="region-search-submit<?= $activeExtraFiltersCount > 0 ? ' has-active-filters' : '' ?>"
+                        aria-label="Otwórz lub zamknij dodatkowe filtry"
+                        aria-expanded="<?= $isFilterPanelOpen ? 'true' : 'false' ?>"
+                        aria-controls="region-filters-panel"
+                        title="Dodatkowe filtry"
+                    >
                         <span aria-hidden="true">🎛️</span>
+                        <span
+                            id="region-filters-badge"
+                            class="region-filters-badge"
+                            <?= $activeExtraFiltersCount === 0 ? 'hidden' : '' ?>
+                        ><?= $activeExtraFiltersCount ?></span>
                     </button>
                 </form>
 
                 <div class="region-live-counters">
                     <span class="region-counter-pill is-primary">
                         <span class="counter-dot" aria-hidden="true">●</span>
-                        <span><?= $totalSpotsCount ?> AKTYWNYCH SPOTÓW</span>
+                        <span id="region-total-spots-count"><?= $totalSpotsCount ?> AKTYWNYCH SPOTÓW</span>
                     </span>
                     <span class="region-counter-pill is-accent">
                         <span aria-hidden="true">👥</span>
-                        <span><?= $playersInGameCount ?> GRACZY W GRZE</span>
+                        <span id="region-players-count"><?= $playersInGameCount ?> GRACZY W GRZE</span>
                     </span>
+                </div>
+            </div>
+
+            <!-- Rozwijany panel dodatkowych filtrów -->
+            <div
+                id="region-filters-panel"
+                class="region-filters-panel"
+                aria-label="Dodatkowe filtry spotów"
+                <?= $isFilterPanelOpen ? '' : 'hidden' ?>
+            >
+                <div class="region-filters-chips">
+                    <label class="region-filter-toggle-chip">
+                        <input
+                            type="checkbox"
+                            id="filter-only-free"
+                            name="free"
+                            value="1"
+                            form="region-search-form"
+                            <?= $isOnlyFree ? 'checked' : '' ?>
+                        >
+                        <span>💸 Tylko darmowe (0 PLN)</span>
+                    </label>
+
+                    <label class="region-filter-toggle-chip">
+                        <input
+                            type="checkbox"
+                            id="filter-only-available"
+                            name="available"
+                            value="1"
+                            form="region-search-form"
+                            <?= $isOnlyAvailable ? 'checked' : '' ?>
+                        >
+                        <span>🟢 Tylko z wolnymi miejscami</span>
+                    </label>
+
+                    <input type="hidden" name="within_radius" value="0" form="region-search-form">
+                    <label class="region-filter-toggle-chip">
+                        <input
+                            type="checkbox"
+                            id="filter-within-radius"
+                            name="within_radius"
+                            value="1"
+                            form="region-search-form"
+                            <?= $isWithinRadius ? 'checked' : '' ?>
+                        >
+                        <span>📡 W moim promieniu (≤ <?= $searchRadius ?> km)</span>
+                    </label>
+                </div>
+
+                <div class="region-filters-actions">
+                    <a href="/settings" class="region-filters-settings-link">Zmień promień w Ustawieniach</a>
+                    <div class="region-filters-buttons">
+                        <button type="button" id="region-filters-reset" class="region-filters-reset-btn">Wyczyść filtry</button>
+                        <button type="submit" form="region-search-form" class="region-filters-apply-btn">Zastosuj</button>
+                    </div>
                 </div>
             </div>
 
@@ -113,7 +186,20 @@
                     <?php
                         $isSelected = $activeSport === $key;
                         $countValue = (int) ($counts[$key] ?? 0);
-                        $href = '/region?sport=' . urlencode((string) $key) . ($query !== '' ? '&q=' . urlencode($query) : '');
+                        $queryParams = ['sport' => (string) $key];
+                        if ($query !== '') {
+                            $queryParams['q'] = $query;
+                        }
+                        if ($isOnlyFree) {
+                            $queryParams['free'] = '1';
+                        }
+                        if ($isOnlyAvailable) {
+                            $queryParams['available'] = '1';
+                        }
+                        if (!$isWithinRadius) {
+                            $queryParams['within_radius'] = '0';
+                        }
+                        $href = '/region?' . http_build_query($queryParams);
                     ?>
                     <a
                         href="<?= htmlspecialchars($href, ENT_QUOTES, 'UTF-8') ?>"
@@ -128,14 +214,45 @@
             </nav>
         </section>
 
-        <div class="region-grid">
-            <!-- Lewa kolumna (desktop) / Góra (mobile): Mapa radaru rejonu -->
-            <div class="region-map-column">
+        <!-- Komunikat stanu ładowania lub błędu dla zapytań fetch() -->
+        <div id="region-async-status" class="async-status-banner" role="status" aria-live="polite" hidden></div>
+
+        <!-- Przełącznik widoku Mapa / Lista na telefonie -->
+        <div class="region-mobile-view-tabs" role="tablist" aria-label="Widok rejonu na telefonie">
+            <button
+                type="button"
+                class="region-view-tab active"
+                role="tab"
+                aria-selected="true"
+                aria-controls="region-map-column"
+                data-region-view="map"
+            >
+                <span aria-hidden="true">🗺️</span>
+                <span>MAPA</span>
+            </button>
+            <button
+                type="button"
+                class="region-view-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="region-spots-column"
+                data-region-view="list"
+            >
+                <span aria-hidden="true">📋</span>
+                <span>LISTA (<span id="region-mobile-list-count"><?= $totalSpotsCount ?></span>)</span>
+            </button>
+        </div>
+
+        <div class="region-grid" id="region-grid" data-mobile-view="map">
+            <!-- Lewa kolumna (desktop) / Zakładka Mapa (mobile): Mapa radaru rejonu -->
+            <div class="region-map-column" id="region-map-column">
                 <section class="region-map-card" aria-labelledby="region-radar-heading">
                     <div class="region-map-overlay-top">
                         <div class="region-radar-pill">
                             <span class="radar-dot" aria-hidden="true">●</span>
-                            <h2 id="region-radar-heading" class="region-radar-title">RADAR // DO <?= $searchRadius ?> KM</h2>
+                            <h2 id="region-radar-heading" class="region-radar-title">
+                                <?= $isWithinRadius ? 'RADAR // DO ' . $searchRadius . ' KM' : 'RADAR // CAŁY REJON' ?>
+                            </h2>
                         </div>
                         <button type="button" class="region-center-btn" data-center-map aria-label="Wyśrodkuj mapę na rejonie" title="Wyśrodkuj mapę">
                             <span aria-hidden="true">🎯</span>
@@ -147,6 +264,8 @@
                         class="region-map-canvas"
                         data-center-lat="<?= htmlspecialchars((string) $centerLat, ENT_QUOTES, 'UTF-8') ?>"
                         data-center-lng="<?= htmlspecialchars((string) $centerLng, ENT_QUOTES, 'UTF-8') ?>"
+                        data-search-radius="<?= $searchRadius ?>"
+                        data-within-radius="<?= $isWithinRadius ? '1' : '0' ?>"
                         data-spots="<?= htmlspecialchars($pinsJson ?: '[]', ENT_QUOTES, 'UTF-8') ?>"
                     >
                         <p class="region-map-fallback">Mapa rejonu ładuje się z OpenStreetMap...</p>
@@ -188,7 +307,8 @@
             </div>
 
             <!-- Prawa kolumna (desktop) / Dół (mobile): Spot dnia i lista spotów -->
-            <div class="region-spots-column">
+            <div class="region-spots-column async-loading-target" id="region-spots-column">
+                <div id="region-featured-container">
                 <?php if ($featured !== null): ?>
                     <?php
                         $featuredMissing = max(0, (int) $featured['slotsTotal'] - (int) $featured['slotsFilled']);
@@ -247,6 +367,7 @@
                         </div>
                     </article>
                 <?php endif; ?>
+                </div>
 
                 <section class="region-other-section" aria-labelledby="region-other-heading">
                     <header class="region-other-header">
@@ -254,7 +375,7 @@
                         <span class="region-other-count" id="region-visible-count"><?= count($spots) ?> dostępne</span>
                     </header>
 
-                    <ul class="region-spots-list">
+                    <ul class="region-spots-list" id="region-spots-list">
                         <?php foreach ($spots as $spot): ?>
                             <?php
                                 $spotMissing = max(0, (int) $spot['slotsTotal'] - (int) $spot['slotsFilled']);

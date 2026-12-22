@@ -6,7 +6,57 @@
 (function () {
     'use strict';
 
+    function initRegionUiControls() {
+        const filtersToggleBtn = document.getElementById('region-filters-toggle');
+        const filtersPanel = document.getElementById('region-filters-panel');
+
+        if (filtersToggleBtn && filtersPanel) {
+            filtersToggleBtn.addEventListener('click', function () {
+                const isNowOpen = filtersPanel.hidden;
+                filtersPanel.hidden = !isNowOpen;
+                filtersToggleBtn.setAttribute('aria-expanded', isNowOpen ? 'true' : 'false');
+            });
+        }
+
+        const resetBtn = document.getElementById('region-filters-reset');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+                window.location.href = '/region';
+            });
+        }
+
+        const regionGrid = document.getElementById('region-grid');
+        const viewTabs = document.querySelectorAll('[data-region-view]');
+
+        if (regionGrid && viewTabs.length > 0) {
+            viewTabs.forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    const targetView = tab.getAttribute('data-region-view') || 'map';
+                    regionGrid.setAttribute('data-mobile-view', targetView);
+
+                    viewTabs.forEach(function (btn) {
+                        const isActive = btn === tab;
+                        btn.classList.toggle('active', isActive);
+                        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    });
+
+                    document.dispatchEvent(new CustomEvent('region:view-changed', {
+                        detail: { view: targetView },
+                    }));
+
+                    if (targetView === 'map') {
+                        window.requestAnimationFrame(function () {
+                            window.dispatchEvent(new Event('resize'));
+                        });
+                    }
+                });
+            });
+        }
+    }
+
     function initRegionFilters() {
+        initRegionUiControls();
+
         const searchForm = document.querySelector('.region-search-form');
         const searchInput = document.getElementById('region-search-input');
         const sportHiddenInput = searchForm ? searchForm.querySelector('input[name="sport"]') : null;
@@ -22,7 +72,10 @@
         const urlParams = new URLSearchParams(window.location.search);
         const hasServerPrefilter =
             (urlParams.get('sport') && urlParams.get('sport') !== 'all') ||
-            (urlParams.get('q') && urlParams.get('q').trim() !== '');
+            (urlParams.get('q') && urlParams.get('q').trim() !== '') ||
+            urlParams.get('free') === '1' ||
+            urlParams.get('available') === '1' ||
+            urlParams.get('within_radius') === '0';
 
         let activeSport = sportHiddenInput ? sportHiddenInput.value : 'all';
 
@@ -68,13 +121,6 @@
         if (!hasServerPrefilter) {
             searchInput.addEventListener('input', applyFilters);
             searchInput.addEventListener('search', applyFilters);
-
-            if (searchForm) {
-                searchForm.addEventListener('submit', function (event) {
-                    event.preventDefault();
-                    applyFilters();
-                });
-            }
 
             filterLinks.forEach(function (link) {
                 link.addEventListener('click', function (event) {

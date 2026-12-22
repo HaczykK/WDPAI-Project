@@ -5098,9 +5098,10 @@ body.auth-body {
 }
 
 .region-search-submit {
+    position: relative;
     flex-shrink: 0;
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     background-color: var(--color-surface-card);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius-sm);
@@ -5113,9 +5114,144 @@ body.auth-body {
     transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.region-search-submit:hover {
+.region-search-submit:hover,
+.region-search-submit.has-active-filters,
+.region-search-submit[aria-expanded="true"] {
     background-color: var(--color-surface-hover);
     border-color: var(--color-accent);
+}
+
+.region-filters-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: var(--border-radius-full);
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+    font-size: 0.62rem;
+    font-weight: 900;
+    line-height: 17px;
+    text-align: center;
+}
+
+.region-filters-badge[hidden],
+.region-filters-panel[hidden] {
+    display: none;
+}
+
+.region-filters-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--border-radius);
+    box-shadow: 0 4px 14px var(--color-shadow);
+}
+
+.region-filters-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.region-filter-toggle-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: var(--border-radius-full);
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.region-filter-toggle-chip:hover {
+    border-color: var(--color-accent);
+    background-color: var(--color-surface-hover);
+}
+
+.region-filter-toggle-chip:has(input:checked) {
+    border-color: var(--color-accent);
+    background-color: var(--color-accent-muted);
+    color: var(--color-text);
+}
+
+.region-filter-toggle-chip input[type="checkbox"] {
+    accent-color: var(--color-primary);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.region-filters-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding-top: 6px;
+    border-top: 1px solid var(--color-border);
+}
+
+.region-filters-settings-link {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.region-filters-settings-link:hover {
+    color: var(--color-primary);
+}
+
+.region-filters-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.region-filters-reset-btn,
+.region-filters-apply-btn {
+    padding: 6px 12px;
+    border-radius: var(--border-radius-sm);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.region-filters-reset-btn {
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+}
+
+.region-filters-reset-btn:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.region-filters-apply-btn {
+    background-color: var(--color-primary);
+    border: 1px solid var(--color-primary);
+    color: var(--color-text-on-primary);
+}
+
+.region-filters-apply-btn:hover {
+    background-color: var(--color-primary-hover);
 }
 
 .region-filter-tabs {
@@ -5173,6 +5309,47 @@ body.auth-body {
     color: var(--color-text-on-primary);
 }
 
+/* Przełącznik widoku Mapa / Lista (tylko mobile) */
+.region-mobile-view-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    box-shadow: 0 2px 10px var(--color-shadow);
+}
+
+.region-view-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--border-radius-sm);
+    background-color: transparent;
+    color: var(--color-text-muted);
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    letter-spacing: 0.7px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.region-view-tab:hover {
+    color: var(--color-text);
+    background-color: var(--color-surface-hover);
+}
+
+.region-view-tab.active {
+    background-color: var(--color-primary);
+    color: var(--color-text-on-primary);
+    box-shadow: 0 3px 10px var(--color-primary-glow);
+}
+
 /* Siatka główna i kontener mapy */
 .region-grid,
 .region-map-column,
@@ -5180,6 +5357,11 @@ body.auth-body {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+}
+
+.region-grid[data-mobile-view="map"] .region-spots-column,
+.region-grid[data-mobile-view="list"] .region-map-column {
+    display: none;
 }
 
 .region-map-card {
@@ -5257,7 +5439,7 @@ body.auth-body {
 
 .region-map-canvas {
     width: 100%;
-    height: 245px;
+    height: clamp(410px, 56vh, 540px);
     background-color: var(--color-surface-card);
     background-image:
         linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
@@ -5730,6 +5912,15 @@ body.auth-body {
         align-items: center;
         gap: var(--space-2);
         flex-shrink: 0;
+    }
+
+    .region-mobile-view-tabs {
+        display: none;
+    }
+
+    .region-grid[data-mobile-view="map"] .region-spots-column,
+    .region-grid[data-mobile-view="list"] .region-map-column {
+        display: flex;
     }
 
     .region-counter-pill {
