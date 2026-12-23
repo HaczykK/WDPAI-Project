@@ -105,6 +105,12 @@
             </div>
         <?php endif; ?>
 
+        <!-- Dynamiczny komunikat dla asynchronicznych akcji fetch() -->
+        <div id="locker-async-alert" class="auth-alert auth-alert-success" role="status" aria-live="polite" hidden>
+            <span class="alert-icon" aria-hidden="true">✔</span>
+            <span class="alert-message"></span>
+        </div>
+
         <?php if ($activeGameId === 0): ?>
             <section class="locker-match-card">
                 <h2 class="locker-match-title">BRAK AKTYWNYCH SZATNI</h2>
@@ -136,7 +142,7 @@
                                 <span class="locker-code-dot" aria-hidden="true">●</span>
                                 <span><?= htmlspecialchars((string) ($game['code'] ?? ''), ENT_QUOTES, 'UTF-8') ?> • <?= htmlspecialchars((string) ($game['sportTag'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                             </span>
-                            <span class="locker-status-pill<?= $unpaidCount === 0 ? ' is-settled' : '' ?>">
+                            <span id="locker-status-badge" class="locker-status-pill<?= $unpaidCount === 0 ? ' is-settled' : '' ?>">
                                 <?= htmlspecialchars((string) ($game['statusBadge'] ?? ''), ENT_QUOTES, 'UTF-8') ?>
                             </span>
                         </div>
@@ -167,7 +173,7 @@
                                     Rezerwacja bezpłatna (brak zrzutki na obiekt)
                                 <?php endif; ?>
                             </span>
-                            <strong class="locker-progress-numbers">
+                            <strong id="locker-progress-numbers" class="locker-progress-numbers">
                                 <?php if ($targetAmount > 0): ?>
                                     <?= $collectedAmount ?> / <?= $targetAmount ?> PLN
                                 <?php else: ?>
@@ -177,6 +183,7 @@
                         </div>
 
                         <div
+                            id="locker-progress-track"
                             class="locker-progress-track"
                             role="progressbar"
                             aria-valuenow="<?= $progressPercent ?>"
@@ -184,18 +191,18 @@
                             aria-valuemax="100"
                             aria-label="Postęp zrzutki na obiekt"
                         >
-                            <div class="locker-progress-fill" style="width: <?= $progressPercent ?>%;"></div>
+                            <div id="locker-progress-fill" class="locker-progress-fill" style="width: <?= $progressPercent ?>%;"></div>
                         </div>
 
                         <div class="locker-progress-footer">
-                            <span class="locker-progress-missing">
+                            <span id="locker-progress-missing" class="locker-progress-missing">
                                 <?php if ($missingAmount > 0): ?>
                                     BRAKUJE: <?= $missingAmount ?> PLN (ZALICZKA)
                                 <?php else: ?>
                                     PEŁNA PULA ROZLICZONA
                                 <?php endif; ?>
                             </span>
-                            <span class="locker-progress-percent"><?= $progressPercent ?>% zrobione!</span>
+                            <span id="locker-progress-percent" class="locker-progress-percent"><?= $progressPercent ?>% zrobione!</span>
                         </div>
                     </div>
 
@@ -208,13 +215,13 @@
                         </div>
                         <div class="locker-stat-tile">
                             <span class="locker-stat-label"><?= $costPerPerson > 0 ? 'Wpłacone' : 'Obecni' ?></span>
-                            <strong class="locker-stat-value is-ok"><?= $paidCount ?></strong>
+                            <strong id="locker-paid-count" class="locker-stat-value is-ok"><?= $paidCount ?></strong>
                             <span class="locker-stat-note">Potwierdzone</span>
                         </div>
                         <div class="locker-stat-tile">
                             <span class="locker-stat-label">Do zrzutki</span>
-                            <strong class="locker-stat-value<?= $unpaidCount > 0 ? ' is-alert' : ' is-ok' ?>"><?= $unpaidCount ?></strong>
-                            <span class="locker-stat-note<?= $unpaidCount > 0 ? ' is-alert' : '' ?>"><?= $unpaidCount > 0 ? 'Czekamy' : 'Czysto' ?></span>
+                            <strong id="locker-unpaid-count" class="locker-stat-value<?= $unpaidCount > 0 ? ' is-alert' : ' is-ok' ?>"><?= $unpaidCount ?></strong>
+                            <span id="locker-unpaid-note" class="locker-stat-note<?= $unpaidCount > 0 ? ' is-alert' : '' ?>"><?= $unpaidCount > 0 ? 'Czekamy' : 'Czysto' ?></span>
                         </div>
                     </div>
                 </article>
@@ -231,10 +238,16 @@
                             </p>
                         </div>
 
-                        <?php if ($canManage && $unpaidCount > 0): ?>
-                            <button type="button" class="locker-ping-all-btn" data-ping-all>
+                        <?php if ($canManage && $costPerPerson > 0): ?>
+                            <button
+                                type="button"
+                                id="locker-ping-all-btn"
+                                class="locker-ping-all-btn"
+                                data-ping-all
+                                <?= $unpaidCount === 0 ? 'hidden' : '' ?>
+                            >
                                 <span aria-hidden="true">🔔</span>
-                                <span>PINGNIJ DŁUŻNIKÓW (<?= $unpaidCount ?>)</span>
+                                <span id="locker-ping-all-label">PINGNIJ DŁUŻNIKÓW (<?= $unpaidCount ?>)</span>
                             </button>
                         <?php endif; ?>
                     </header>
@@ -255,7 +268,10 @@
                                 $memberUserId = (int) ($member['userId'] ?? 0);
                                 $showPaymentToggle = $canManage && $costPerPerson > 0 && $memberUserId > 0;
                             ?>
-                            <li class="locker-squad-row<?= !$isPaid ? ' is-unpaid' : '' ?><?= $isMe ? ' is-me' : '' ?><?= $showPaymentToggle ? ' is-manageable' : '' ?>">
+                            <li
+                                class="locker-squad-row<?= !$isPaid ? ' is-unpaid' : '' ?><?= $isMe ? ' is-me' : '' ?><?= $showPaymentToggle ? ' is-manageable' : '' ?>"
+                                data-participant-user-id="<?= $memberUserId ?>"
+                            >
                                 <div class="squad-player-cell">
                                     <span class="squad-slot-num"><?= htmlspecialchars((string) $member['slot'], ENT_QUOTES, 'UTF-8') ?></span>
                                     <span class="squad-initials" aria-hidden="true"><?= htmlspecialchars((string) $member['initials'], ENT_QUOTES, 'UTF-8') ?></span>
@@ -274,7 +290,7 @@
                                 </div>
 
                                 <div class="squad-status-cell">
-                                    <span class="squad-status-badge<?= $isPaid ? ' is-paid' : ' is-waiting' ?>">
+                                    <span class="squad-status-badge<?= $isPaid ? ' is-paid' : ' is-waiting' ?>" data-payment-status-badge>
                                         <?= htmlspecialchars((string) $member['statusLabel'], ENT_QUOTES, 'UTF-8') ?>
                                     </span>
                                 </div>
@@ -286,17 +302,16 @@
                                 <div class="squad-action-cell">
                                     <?php if ($showPaymentToggle): ?>
                                         <div class="squad-manage-actions">
-                                            <?php if (!$isPaid): ?>
-                                                <button
-                                                    type="button"
-                                                    class="locker-ping-btn"
-                                                    data-ping-user="<?= htmlspecialchars((string) $member['nickname'], ENT_QUOTES, 'UTF-8') ?>"
-                                                >
-                                                    <span aria-hidden="true">🔔</span>
-                                                    <span>PINGNIJ</span>
-                                                </button>
-                                            <?php endif; ?>
-                                            <form method="POST" action="/locker-room" class="locker-payment-form">
+                                            <button
+                                                type="button"
+                                                class="locker-ping-btn"
+                                                data-ping-user="<?= htmlspecialchars((string) $member['nickname'], ENT_QUOTES, 'UTF-8') ?>"
+                                                <?= $isPaid ? 'hidden' : '' ?>
+                                            >
+                                                <span aria-hidden="true">🔔</span>
+                                                <span>PINGNIJ</span>
+                                            </button>
+                                            <form method="POST" action="/locker-room" class="locker-payment-form" data-async-payment-form>
                                                 <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
                                                 <input type="hidden" name="action" value="toggle_paid">
                                                 <input type="hidden" name="participant_user_id" value="<?= $memberUserId ?>">

@@ -1,8 +1,9 @@
 /**
  * Obsługa interakcji w Szatni (/locker-room):
  * - kopiowanie numeru telefonu BLIK do schowka,
- * - wysłanie przypomnienia (ping) do dłużników zrzutki,
- * - wezwanie gracza z ławki rezerwowych.
+ * - wysłanie przypomnienia (ping) do dłużników zrzutki i wezwanie gracza z ławki,
+ * - asynchroniczne rozliczanie wpłat BLIK przez fetch() (POST /api/locker-room/payment)
+ *   bez przeładowywania strony, ze stanem ładowania, obsługą błędów HTTP i aktualizacją DOM.
  */
 (function () {
     'use strict';
@@ -71,6 +72,13 @@
         button.style.cursor = 'default';
     }
 
+    function resetPingButton(button) {
+        button.innerHTML = '<span aria-hidden="true">🔔</span><span>PINGNIJ</span>';
+        button.disabled = false;
+        button.style.opacity = '';
+        button.style.cursor = '';
+    }
+
     function initActionButtons() {
         const pingButtons = document.querySelectorAll('[data-ping-user]');
         pingButtons.forEach(function (button) {
@@ -82,8 +90,10 @@
         const pingAllButton = document.querySelector('[data-ping-all]');
         if (pingAllButton) {
             pingAllButton.addEventListener('click', function () {
-                pingButtons.forEach(function (btn) {
-                    markButtonAsSent(btn, 'WYSŁANO');
+                document.querySelectorAll('[data-ping-user]').forEach(function (btn) {
+                    if (!btn.hidden) {
+                        markButtonAsSent(btn, 'WYSŁANO');
+                    }
                 });
                 markButtonAsSent(pingAllButton, 'PRZYPOMNIANO');
             });
@@ -97,13 +107,250 @@
         });
     }
 
+    function showAsyncAlert(message, isError) {
+        const alertBox = document.getElementById('locker-async-alert');
+        if (!alertBox) {
+            return;
+        }
+
+        const iconEl = alertBox.querySelector('.alert-icon');
+        const msgEl = alertBox.querySelector('.alert-message');
+
+        alertBox.classList.toggle('auth-alert-error', Boolean(isError));
+        alertBox.classList.toggle('auth-alert-success', !isError);
+        alertBox.setAttribute('role', isError ? 'alert' : 'status');
+
+        if (iconEl) {
+            iconEl.textContent = isError ? '⚠️' : '✔';
+        }
+        if (msgEl) {
+            msgEl.textContent = message;
+        }
+
+        alertBox.hidden = false;
+    }
+
+    function updateSummaryDom(summary) {
+        if (!summary) {
+            return;
+        }
+
+        const statusBadge = document.getElementById('locker-status-badge');
+        if (statusBadge) {
+            statusBadge.textContent = summary.statusBadge || '';
+            statusBadge.classList.toggle('is-settled', Boolean(summary.isSettled));
+        }
+
+        const progressNumbers = document.getElementById('locker-progress-numbers');
+        if (progressNumbers) {
+            progressNumbers.textContent = summary.targetAmount > 0
+                ? summary.collectedAmount + ' / ' + summary.targetAmount + ' PLN'
+                : '0 / 0 PLN';
+        }
+
+        const progressTrack = document.getElementById('locker-progress-track');
+        if (progressTrack) {
+            progressTrack.setAttribute('aria-valuenow', String(summary.progressPercent ?? 0));
+        }
+
+        const progressFill = document.getElementById('locker-progress-fill');
+        if (progressFill) {
+            progressFill.style.width = (summary.progressPercent ?? 0) + '%';
+        }
+
+        const progressMissing = document.getElementById('locker-progress-missing');
+        if (progressMissing) {
+            progressMissing.textContent = summary.missingAmount > 0
+                ? 'BRAKUJE: ' + summary.missingAmount + ' PLN (ZALICZKA)'
+                : 'PEŁNA PULA ROZLICZONA';
+        }
+
+        const progressPercent = document.getElementById('locker-progress-percent');
+        if (progressPercent) {
+            progressPercent.textContent = (summary.progressPercent ?? 0) + '% zrobione!';
+        }
+
+        const paidCountEl = document.getElementById('locker-paid-count');
+        if (paidCountEl) {
+            paidCountEl.textContent = String(summary.paidCount ?? 0);
+        }
+
+        const unpaidCount = Number(summary.unpaidCount ?? 0);
+        const unpaidCountEl = document.getElementById('locker-unpaid-count');
+        if (unpaidCountEl) {
+            unpaidCountEl.textContent = String(unpaidCount);
+            unpaidCountEl.classList.toggle('is-alert', unpaidCount > 0);
+            unpaidCountEl.classList.toggle('is-ok', unpaidCount === 0);
+        }
+
+        const unpaidNoteEl = document.getElementById('locker-unpaid-note');
+        if (unpaidNoteEl) {
+            unpaidNoteEl.textContent = unpaidCount > 0 ? 'Czekamy' : 'Czysto';
+            unpaidNoteEl.classList.toggle('is-alert', unpaidCount > 0);
+        }
+
+        const pingAllBtn = document.getElementById('locker-ping-all-btn');
+        const pingAllLabel = document.getElementById('locker-ping-all-label');
+        if (pingAllBtn) {
+            pingAllBtn.hidden = unpaidCount === 0;
+            if (unpaidCount > 0 && pingAllBtn.disabled) {
+                pingAllBtn.disabled = false;
+                pingAllBtn.style.opacity = '';
+                pingAllBtn.style.cursor = '';
+                pingAllBtn.innerHTML =
+                    '<span aria-hidden="true">🔔</span>' +
+                    '<span id="locker-ping-all-label">PINGNIJ DŁUŻNIKÓW (' + unpaidCount + ')</span>';
+            } else if (pingAllLabel) {
+                pingAllLabel.textContent = 'PINGNIJ DŁUŻNIKÓW (' + unpaidCount + ')';
+            }
+        }
+    }
+
+    function updateParticipantRowDom(form, participant) {
+        if (!participant) {
+            return;
+        }
+
+        const isPaid = Boolean(participant.paid);
+        const row = form.closest('.locker-squad-row');
+        const paidInput = form.querySelector('input[name="paid"]');
+        const submitBtn = form.querySelector('button[type="submit"]');
+
+        if (row) {
+            row.classList.toggle('is-unpaid', !isPaid);
+
+            const statusBadge = row.querySelector('[data-payment-status-badge]');
+            if (statusBadge) {
+                statusBadge.textContent = participant.statusLabel || (isPaid ? 'OPŁACONE' : 'CZEKA');
+                statusBadge.classList.toggle('is-paid', isPaid);
+                statusBadge.classList.toggle('is-waiting', !isPaid);
+            }
+
+            const pingBtn = row.querySelector('[data-ping-user]');
+            if (pingBtn) {
+                pingBtn.hidden = isPaid;
+                if (!isPaid && pingBtn.disabled) {
+                    resetPingButton(pingBtn);
+                }
+            }
+        }
+
+        if (paidInput) {
+            paidInput.value = String(participant.nextPaid ?? (isPaid ? 0 : 1));
+        }
+
+        if (submitBtn) {
+            submitBtn.classList.toggle('is-undo', isPaid);
+            submitBtn.innerHTML = isPaid
+                ? '<span aria-hidden="true">↩</span><span>COFNIJ WPŁATĘ</span>'
+                : '<span aria-hidden="true">✔</span><span>POTWIERDŹ</span>';
+        }
+    }
+
+    function initAsyncPaymentForms() {
+        const forms = document.querySelectorAll('[data-async-payment-form]');
+        if (forms.length === 0 || typeof window.fetch !== 'function') {
+            return;
+        }
+
+        forms.forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+
+                if (form.getAttribute('data-submitting') === '1') {
+                    return;
+                }
+
+                const gameIdInput = form.querySelector('input[name="game_id"]');
+                const participantInput = form.querySelector('input[name="participant_user_id"]');
+                const paidInput = form.querySelector('input[name="paid"]');
+                const submitBtn = form.querySelector('button[type="submit"]');
+
+                if (!gameIdInput || !participantInput || !paidInput || !submitBtn) {
+                    return;
+                }
+
+                const gameId = parseInt(gameIdInput.value, 10);
+                const participantUserId = parseInt(participantInput.value, 10);
+                const targetPaid = paidInput.value === '1';
+
+                const previousBtnHtml = submitBtn.innerHTML;
+                form.setAttribute('data-submitting', '1');
+                submitBtn.disabled = true;
+                submitBtn.classList.add('is-loading');
+                submitBtn.setAttribute('aria-busy', 'true');
+                submitBtn.innerHTML = '<span class="loading-spinner" aria-hidden="true"></span><span>ZAPISYWANIE...</span>';
+
+                window.fetch('/api/locker-room/payment', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        game_id: gameId,
+                        participant_user_id: participantUserId,
+                        paid: targetPaid,
+                    }),
+                })
+                    .then(function (response) {
+                        return response.text().then(function (rawText) {
+                            let payload = null;
+                            try {
+                                payload = rawText ? JSON.parse(rawText) : null;
+                            } catch (err) {
+                                payload = null;
+                            }
+
+                            if (!response.ok) {
+                                const msg = (payload && payload.error)
+                                    ? payload.error
+                                    : 'Nie udało się zapisać statusu wpłaty (HTTP ' + response.status + ').';
+                                const error = new Error(msg);
+                                error.status = response.status;
+                                throw error;
+                            }
+
+                            if (!payload || payload.ok !== true) {
+                                throw new Error('Serwer zwrócił niepoprawną odpowiedź JSON.');
+                            }
+
+                            return payload;
+                        });
+                    })
+                    .then(function (data) {
+                        updateParticipantRowDom(form, data.participant);
+                        updateSummaryDom(data.summary);
+                        showAsyncAlert(data.message || 'Zaktualizowano status rozliczenia zrzutki.', false);
+                    })
+                    .catch(function (error) {
+                        submitBtn.innerHTML = previousBtnHtml;
+                        showAsyncAlert(
+                            (error && error.message) || 'Błąd połączenia z serwerem. Spróbuj ponownie.',
+                            true
+                        );
+                    })
+                    .finally(function () {
+                        form.removeAttribute('data-submitting');
+                        submitBtn.disabled = false;
+                        submitBtn.classList.remove('is-loading');
+                        submitBtn.removeAttribute('aria-busy');
+                    });
+            });
+        });
+    }
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
             initCopyButtons();
             initActionButtons();
+            initAsyncPaymentForms();
         });
     } else {
         initCopyButtons();
         initActionButtons();
+        initAsyncPaymentForms();
     }
 })();
