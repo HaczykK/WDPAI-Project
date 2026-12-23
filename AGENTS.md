@@ -6,22 +6,22 @@ Ten plik jest przewodnikiem dla agentow AI pracujacych w tym repozytorium. Przed
 
 To edukacyjna aplikacja webowa „DoGrywka” (organizacja lokalnych ustawek sportowych, rezerwacji boisk/orlikow oraz zrzutek na obiekty) napisana w czystym PHP 8.3. Korzysta z lekkiej, samodzielnie zaimplementowanej architektury MVC, bez frameworka PHP. Aplikacja dziala w kontenerach Nginx, PHP-FPM i PostgreSQL uruchamianych przez Docker Compose.
 
-Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna przez `AuthService`, zapisem/odczytem w PostgreSQL, wzorcem PRG `303` z whitelista kodow `?status=`/`?error=`, kontrola rol `player`/`moderator` oraz wlasnosci ustawki `organizer_id`; jedynie `/forgot-password` czeka jeszcze na wysylke maila przez Mailpit w Etapie 6):
+Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna przez `AuthService`, zapisem/odczytem w PostgreSQL, wzorcem PRG `303` z whitelista kodow `?status=`/`?error=`, kontrola rol `player`/`moderator`, wlasnoscia ustawki `organizer_id`, dynamiczna walidacja JS oraz asynchronicznym `fetch()` JSON API `GET`/`POST`; jedynie `/forgot-password` czeka jeszcze na wysylke maila przez Mailpit w Etapie 6):
 
-- `/` oraz `/login` (`GET`, `POST`) – logowanie z `password_verify()`, sesja i blokada zbanowanych kont (`SecurityController::login`),
+- `/` oraz `/login` (`GET`, `POST`) – logowanie z `password_verify()`, dynamiczna walidacja JS (`auth-login.js`), sesja i blokada zbanowanych kont (`SecurityController::login`),
 - `/logout` (`POST`) – wylogowanie, czyszczenie sesji i przekierowanie PRG (`SecurityController::logout`),
-- `/register` (`GET`, `POST`) – rejestracja z `password_hash()`, domyslnymi `user_settings` i powitalna vlepka `#01` w transakcji (`SecurityController::register`),
+- `/register` (`GET`, `POST`) – rejestracja z `password_hash()`, dynamiczna walidacja JS + wskaznik sily hasla (`auth-register.js`), domyslnymi `user_settings` i powitalna vlepka `#01` w transakcji (`SecurityController::register`),
 - `/forgot-password` (`GET`, `POST`) – formularz odzyskiwania hasla z walidacja adresu e-mail (`SecurityController::forgotPassword`),
 - `/home` (`GET`) – strona glowna / baza zalogowanego gracza z vlepkami i lista ustawek (`DefaultController::index`),
-- `/region` (`GET`) – wyszukiwarka spotow, filtry dyscyplin i interaktywna mapa Krakowa w OpenStreetMap/Leaflet z geolokalizacja (`RegionController::show`),
-- `/locker-room` (`GET`, `POST`) – szatnia aktywnych ustawek gracza (przelacznik gierek, zrzutka BLIK, rozliczanie wplat przez organizatora ustawki lub moderatora, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`),
+- `/region` (`GET`) oraz `/api/games` (`GET` JSON) – wyszukiwarka spotow, panel dodatkowych filtrow (`0 PLN`, wolne miejsca, promien radaru z `/settings`), filtry dyscyplin, mobilne zakladki `MAPA`/`LISTA`, interaktywna mapa OpenStreetMap/Leaflet z okregiem radaru i geolokalizacja oraz asynchroniczne odswiezanie przez `fetch()` (`RegionController::show`, `apiGames`),
+- `/locker-room` (`GET`, `POST`) oraz `/api/locker-room/payment` (`POST` JSON) – szatnia aktywnych ustawek gracza (przelacznik gierek, zrzutka BLIK, asynchroniczne rozliczanie wplat przez organizatora ustawki lub moderatora przez `fetch()`, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`, `apiTogglePayment`),
 - `/profile` (`GET`, `POST`) – profil gracza, edycja nicku i notatki ze skladu (`bio`) oraz Sciana Slaw z vlepkami (`ProfileController::show`, `update`),
 - `/settings` (`GET`, `POST`) – preferencje uzytkownika, suwak zasiegu i numer BLIK (`SettingsController::show`, `update`),
-- `/game-create` (`GET`, `POST`) – kreator nowej ustawki z auto-kalkulatorem zrzutki, mini-mapa Leaflet i geokodowaniem adresu Nominatim (`GameController::create`, `store`),
-- `/game/{id}` (`GET`), `/game/{id}/join` (`POST`) oraz `/game/{id}/delete` (`POST`) – szczegoly ustawki, sklad, dolaczanie/wypisywanie oraz odwolywanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `delete`),
+- `/game-create` (`GET`, `POST`) – kreator nowej ustawki z dynamiczna walidacja JS, auto-kalkulatorem zrzutki, mini-mapa Leaflet i geokodowaniem adresu Nominatim (`GameController::create`, `store`),
+- `/game/{id}` (`GET`), `/game/{id}/join` (`POST`), `/api/games/{id}/join` (`POST` JSON) oraz `/game/{id}/delete` (`POST`) – szczegoly ustawki, sklad, asynchroniczne dolaczanie/wypisywanie przez `fetch()` oraz odwolywanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `apiJoin`, `delete`),
 - `/moderation` (`GET`, `POST`) – panel moderatora rejonu (dostepny wylacznie dla roli `moderator`, dla pozostalych `403 Forbidden`): przeglad i usuwanie wszystkich ustawek (w tym prywatnych), nadawanie roli moderatora oraz banowanie/odbanowywanie kont (`ModerationController::index`, `handleAction`),
 - `/faq` (`GET`) – publiczna strona pomocy, zasad fair-play i regulaminu boiska (`DefaultController::faq`),
-- odpowiedzi `403` (`AppController::renderForbidden`, `forbidden.html.php`) oraz `404` (`DefaultController::notFound`, `not-found.html.php`).
+- odpowiedzi `403` (`AppController::renderForbidden`, `forbidden.html.php`), `404` (`DefaultController::notFound`, `not-found.html.php`) oraz odpowiedzi JSON API (`AppController::json`, `jsonError`, `readJsonBody`, `requireApiUser`).
 
 ## Stack technologiczny
 
@@ -44,7 +44,7 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna pr
 │   └── php/                   # obraz PHP-FPM (rozszerzenia: pdo_pgsql, gd itp.)
 ├── public/                    # jedyny publicznie dostepny katalog (document root)
 │   ├── css/style.css          # globalne style, zmienne motywów i RWD
-│   ├── js/                    # skrypty frontendowe (theme.js, settings.js, locker-room.js, game-details.js, region-map.js, region-filters.js, game-create.js, game-create-map.js)
+│   ├── js/                    # skrypty frontendowe (theme.js, auth-login.js, auth-register.js, settings.js, locker-room.js, game-details.js, region-map.js, region-filters.js, game-create.js, game-create-map.js)
 │   ├── index.php              # front controller i definicje tras
 │   └── views/                 # szablony widokow (*.html.php) oraz components/nav.html.php
 ├── src/
@@ -73,8 +73,8 @@ przegladarka
     -> Routing
     -> Controller
     -> Model / Repozytorium (PostgreSQL PDO)
-    -> View
-    -> odpowiedz HTML lub przekierowanie PRG (303) po POST
+    -> View lub odpowiedz JSON (`AppController::json`)
+    -> odpowiedz HTML, JSON albo przekierowanie PRG (303) po POST
 ```
 
 ### Front Controller
@@ -176,13 +176,23 @@ Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leafl
    - transakcyjna rejestracja (`POST /register`) z `password_hash()`, domyslnymi `user_settings` i powitalna vlepka `#01`, logowanie (`POST /login` z `password_verify()`), wylogowanie (`POST /logout`) oraz edycja profilu (`POST /profile`: nick i `bio`),
    - ochrona wszystkich prywatnych tras przed niezalogowanymi (redirect PRG `303` na `/login?error=auth_required`), przy zachowaniu publicznych tras bez polaczenia z baza (`/faq`, `404`),
    - model rol `player` + `moderator` (RBAC) oraz wlasnosc ustawki (`games.organizer_id`): widok `403 Forbidden` (`forbidden.html.php`), rozliczanie zrzutek BLIK w Szatni i usuwanie ustawki (`POST /game/{id}/delete`) dla organizatora lub moderatora oraz panel moderatora `/moderation` (usuwanie wszystkich ustawek, nadawanie roli moderatora, banowanie/odbanowywanie kont przez `users.is_banned`).
-5. **Dynamiczna walidacja JS oraz `fetch` API (JSON) *(kolejny etap)*:**
-   - walidacja formularzy po stronie klienta (`login`, `register`, `game-create`) z czytelnymi komunikatami i manipulacja DOM,
-   - endpointy JSON obslugujace zarowno `GET`, jak i `POST` przez `fetch()` bez pelnego przeladowania strony (np. `GET /api/games` pod mape, „Spot dnia” i liste kafelkow w `/region` oraz asynchroniczny `POST` dla wybranej akcji typu zapis/wypisanie lub potwierdzenie wplaty BLIK) ze stanem ladowania, obsluga kodow HTTP i bledow,
-   - usprawnienia UX w `/region`: klikniecie pina zostaje na mapie z otwartym popupem i linkiem do ustawki (bez scrollowania w dol), panel filtrow przy wyszukiwarce (np. darmowe `0 PLN`, wolne miejsca), wieksza mapa na mobile oraz wykorzystanie promienia radaru z `/settings`.
-6. **Bezpieczenstwo, uslugi dodatkowe i porzadki architektoniczne:**
-   - tokeny CSRF we wszystkich formularzach `POST`, audyt bezpieczenstwa (Security Bingo) oraz dedykowany wyzwalacz lub widok SQL w `docker/db/01-schema.sql`,
-   - wysylka wiadomosci e-mail przez SMTP / PHPMailer z konfiguracja w `.env` i podgladem w Mailpit (np. mail powitalny po rejestracji, reset hasla),
+5. **Dynamiczna walidacja JS oraz `fetch` API (JSON) *(ukonczone)*:**
+   - wspolne style CSS walidacji pol, wskaznika sily hasla i stanow ladowania (`public/css/style.css`),
+   - dynamiczna walidacja formularzy po stronie klienta (`auth-login.js`, `auth-register.js` z paskiem sily hasla, rozszerzony `game-create.js`) z komunikatami pod polami, `aria-invalid`/`aria-describedby` i manipulacja DOM,
+   - helpery JSON w `AppController` (`json`, `jsonError`, `readJsonBody`, `requireApiUser`) oraz `AuthService::wasLoggedOutBecauseBanned()` zwracajace `401`/`403` JSON zamiast przekierowania `303`,
+   - endpointy JSON z `fetch()` bez pelnego przeladowania strony (ze stanem ladowania, obsluga kodow HTTP i bledow oraz zachowanym fallbackiem formularzy):
+     - `GET /api/games` (`RegionController::apiGames`, rozszerzony `GameRepository::findUpcomingPublic`) pod mape, „Spot dnia”, liste kafelkow, liczniki, filtry (`free`, `available`, `within_radius`, `radius`, `lat`, `lng`),
+     - `POST /api/locker-room/payment` (`LockerRoomController::apiTogglePayment` + `locker-room.js`) do asynchronicznego rozliczania wplat BLIK przez organizatora lub moderatora,
+     - `POST /api/games/{id}/join` (`GameController::apiJoin` + `game-details.js`) do asynchronicznego dolaczania i wypisywania ze skladu/lawki w `/game/{id}`,
+   - usprawnienia UX w `/region`: klikniecie pina zostaje na mapie z otwartym popupem i linkiem „Szczegoly / Dolacz” (bez scrollowania strony w dol), rozwijany panel filtrow przy wyszukiwarce (`0 PLN`, wolne miejsca, promien radaru + „Wyczysc filtry”), przelacznik zakladek `MAPA` / `LISTA` i wieksza mapa na telefonie, okrag radaru `L.circle` zgodny z `/settings` oraz zapamietywanie pozycji GPS w `sessionStorage`.
+6. **Bezpieczenstwo, prywatne lobby z haslem, uslugi dodatkowe i porzadki architektoniczne *(kolejny etap)*:**
+   - **Prywatne lobby (`visibility = 'private'`) na mapie + haslo/kod dostepu *(ustalone z uzytkownikiem na poczatek Etapu 6)*:**
+     - dodanie kolumny `join_code_hash` w tabeli `games` (`docker/db/01-schema.sql` + instrukcja `ALTER TABLE` dla istniejacej bazy), aktualizacja modelu `Game` i `GameRepository`,
+     - pole hasla/kodu w `/game-create` po wyborze „Zamkniete lobby” (walidacja JS + backend, zapis wylacznie jako hash `password_hash()`, nigdy plaintext),
+     - wyswietlanie zamknietych ustawek na mapie i liscie `/region` z wyraznym oznaczeniem `🔒 PRYWATNE` (aby bylo widac zajete boisko i by znajomi mogli znalezc ustawke na mapie),
+     - weryfikacja hasla przez `password_verify()` przy dolaczaniu w `/game/{id}` (zarowno PRG `POST /game/{id}/join`, jak i JSON `POST /api/games/{id}/join`; organizator i moderator omijaja wymog hasla) oraz przycisk „Kopiuj link zaproszenia” na `/game/{id}`,
+   - tokeny CSRF we wszystkich formularzach `POST` oraz zadaniach `fetch()` `POST` (`/api/...`), audyt bezpieczenstwa (Security Bingo) oraz dedykowany wyzwalacz lub widok SQL w `docker/db/01-schema.sql`,
+   - wysylka wiadomosci e-mail przez SMTP / PHPMailer z konfiguracja w `.env` i podgladem w Mailpit (mail powitalny po rejestracji, reset hasla w `/forgot-password`),
    - bezpieczny upload zdjecia profilowego (walidacja rozmiaru, rzeczywistego MIME i rozszerzenia, unikalna nazwa pliku, zapis w dedykowanym katalogu uploadow, sciezka wzgledna w `users.avatar_path`),
    - zadanie cykliczne CRON (np. wysylka przypomnien o nadchodzacych ustawkach lub porzadkowanie wygaslych danych z logowaniem wynikow i odpornoscia na ponowienie),
    - eliminacja powtorzen w szablonach (wspolne komponenty `head` / `footer`) i helperach, dodanie bezpiecznego `.env.example` oraz dopracowanie `docker-compose.yaml` / `Dockerfile` pod powtarzalne uruchomienie na czystym srodowisku (bez wymogu GPU dla `ollama`, z gotowym autoloaderem Composera).

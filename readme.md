@@ -10,9 +10,9 @@
 **DoGrywka** to aplikacja webowa ułatwiająca zwoływanie składów na mecze piłki nożnej, koszykówki ulicznej (streetball 3x3), siatkówki, ping-ponga, biegania oraz lokalnych gier planszowych. Aplikacja łączy klimat miejski/streetwearowy z elementami grywalizacji:
 
 - **Baza gracza (`/home`):** profil z rangami (np. *Kierownik Orlika*), poziomem, paskiem postępu punktów XP oraz listą najbliższych ustawek.
-- **Rejon i Mapa (`/region`):** interaktywna mapa OpenStreetMap (Leaflet.js) z pinami spotów w Krakowie, filtrowaniem po dyscyplinie/frazie oraz geolokalizacją użytkownika.
-- **Szatnia (`/locker-room`):** panel aktywnych ustawek gracza z przełącznikiem aktywności, paskiem zrzutki BLIK, listą składu, ławką rezerwowych i regulaminem.
-- **Kreator ustawki (`/game-create`):** 4-krokowy formularz tworzenia ustawki z auto-kalkulatorem zrzutki na osobę, podglądem *Karty meczu* oraz mini-mapą OpenStreetMap i geokodowaniem adresu (Nominatim).
+- **Rejon i Mapa (`/region`):** interaktywna mapa OpenStreetMap (Leaflet.js) z pinami spotów, okręgiem promienia radaru z `/settings`, mobilnymi zakładkami `MAPA`/`LISTA`, panelem dodatkowych filtrów (`0 PLN`, wolne miejsca, promień radaru), geolokalizacją i asynchronicznym filtrowaniem przez `fetch('/api/games')`.
+- **Szatnia (`/locker-room`):** panel aktywnych ustawek gracza z przełącznikiem aktywności, paskiem zrzutki BLIK, asynchronicznym rozliczaniem wpłat (`POST /api/locker-room/payment`), listą składu, ławką rezerwowych i regulaminem.
+- **Kreator ustawki (`/game-create`):** 4-krokowy formularz tworzenia ustawki z dynamiczną walidacją JS, auto-kalkulatorem zrzutki na osobę, podglądem *Karty meczu* oraz mini-mapą OpenStreetMap i geokodowaniem adresu (Nominatim).
 - **Profil i Ściana Sław (`/profile`):** statystyki obecności i system vlepek nagradzających frekwencję, punktualność, rozliczenia zrzutek i organizację (np. *Stały Bywalec*, *Czyste Konto*, *Ratownik Składu*, *Gospodarz*, *Nocna Mara*, *Blokowy Klasyk*). Aplikacja skupia się na zbiórkach i obecności, bez śledzenia statystyk z samego przebiegu meczu (bramki, faule itp.).
 - **Ustawienia (`/settings`):** konfiguracja powiadomień, głównego rewiru, promienia wyszukiwania boisk (`1–10 km`) oraz numeru BLIK.
 - **Dark / Light Mode + WCAG:** pełne wsparcie dla ciemnego i jasnego motywu (`localStorage` + `prefers-color-scheme` + anty-FOUC), Mobile-First RWD i wyraźny stan `:focus-visible`.
@@ -28,7 +28,7 @@
 - **Frontend:**
   - Semantyczny **HTML5** i czysty **CSS3** (brak Tailwind/Bootstrap).
   - Układy oparte o Flexbox i CSS Grid, zmienne CSS (`:root` / `html[data-theme="dark"]`).
-  - Skrypty w czystym JavaScript (ES6+) oraz **Leaflet.js + OpenStreetMap / Nominatim** do obsługi map i geokodowania adresów.
+  - Skrypty w czystym JavaScript (ES6+): dynamiczna walidacja formularzy (`login`, `register` + wskaźnik siły hasła, `game-create`), asynchroniczna komunikacja `fetch()` API (JSON `GET`/`POST`) oraz **Leaflet.js + OpenStreetMap / Nominatim** do obsługi map i geokodowania adresów.
 - **Baza danych:** **PostgreSQL 16** (Alpine) – zintegrowana przez PDO (`pdo_pgsql`) z natywnymi prepared statements, transakcjami i relacjami 1:1, 1:N oraz M:N.
 - **Autentykacja i role:** sesje PHP (`AuthService`), hashowanie haseł (`password_hash` / `password_verify`), model ról (`player`, `moderator`) + własność ustawki (`organizer_id`), banowanie kont (`is_banned`) oraz panel moderatora (`/moderation`).
 - **Infrastruktura (Docker Compose):**
@@ -82,12 +82,12 @@ docker compose up -d server php
 - **`/register`** (`GET`, `POST`) – rejestracja w PostgreSQL wraz z domyślnymi ustawieniami i powitalną vlepką `#01` (`SecurityController::register`).
 - **`/forgot-password`** (`GET`, `POST`) – odzyskiwanie hasła (`SecurityController::forgotPassword`).
 - **`/home`** (`GET`) – strona główna / panel zalogowanego gracza (`DefaultController::index`).
-- **`/region`** (`GET`) – mapa spotów i filtry (`RegionController::show`).
-- **`/locker-room`** (`GET`, `POST`) – szatnia, skład, ławka rezerwowych i rozliczanie zrzutek BLIK (`LockerRoomController::show`, `handleAction`).
+- **`/region`** (`GET`) oraz **`/api/games`** (`GET` JSON) – mapa spotów, zakładki mobilne, filtry (`0 PLN`, wolne miejsca, promień radaru, GPS) i asynchroniczne pobieranie danych (`RegionController::show`, `apiGames`).
+- **`/locker-room`** (`GET`, `POST`) oraz **`/api/locker-room/payment`** (`POST` JSON) – szatnia, skład, ławka rezerwowych i asynchroniczne rozliczanie zrzutek BLIK (`LockerRoomController::show`, `handleAction`, `apiTogglePayment`).
 - **`/profile`** (`GET`, `POST`) – profil gracza, edycja nicku i notatki (`bio`) oraz Ściana Sław (`ProfileController::show`, `update`).
 - **`/settings`** (`GET`, `POST`) – ustawienia i preferencje (`SettingsController::show`, `update`).
 - **`/game-create`** (`GET`, `POST`) – kreator nowej ustawki (`GameController::create`, `store`).
-- **`/game/{id}`** (`GET`), **`/game/{id}/join`** (`POST`) oraz **`/game/{id}/delete`** (`POST`) – szczegóły ustawki, zapisy oraz odwoływanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `delete`).
+- **`/game/{id}`** (`GET`), **`/game/{id}/join`** (`POST`), **`/api/games/{id}/join`** (`POST` JSON) oraz **`/game/{id}/delete`** (`POST`) – szczegóły ustawki, asynchroniczne zapisy/wypisywanie oraz odwoływanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `apiJoin`, `delete`).
 - **`/moderation`** (`GET`, `POST`) – panel moderatora rejonu (usuwanie fałszywych ustawek, nadawanie roli moderatora, banowanie/odbanowywanie kont; dla pozostałych `403`) (`ModerationController::index`, `handleAction`).
 - **`/faq`** (`GET`) – publiczna pomoc, zasady fair-play i regulamin boiska (`DefaultController::faq`).
 - **Obsługa `403` / `404`** – brak uprawnień (`forbidden.html.php`) oraz nieistniejące trasy (`not-found.html.php`).
@@ -101,7 +101,7 @@ docker compose up -d server php
 ├── docker/                    # Konfiguracja środowiska kontenerowego (Nginx, PHP, Postgres)
 ├── public/                    # Document root serwera WWW
 │   ├── css/style.css          # Style CSS, zmienne motywów, Mobile-First i RWD
-│   ├── js/                    # Skrypty JS (theme, settings, locker-room, game-details, region-*, game-create-*)
+│   ├── js/                    # Skrypty JS (theme, auth-login, auth-register, settings, locker-room, game-details, region-*, game-create-*)
 │   ├── views/                 # Szablony widoków (*.html.php)
 │   │   └── components/        # Współdzielone komponenty (nav.html.php)
 │   └── index.php              # Front Controller i rejestracja tras
