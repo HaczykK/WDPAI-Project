@@ -134,6 +134,7 @@ $routing->get('/region', RegionController::class, 'show');
 $routing->get('/api/games', RegionController::class, 'apiGames');
 $routing->get('/locker-room', LockerRoomController::class, 'show');
 $routing->post('/locker-room', LockerRoomController::class, 'handleAction');
+$routing->post('/api/locker-room/payment', LockerRoomController::class, 'apiTogglePayment');
 $routing->get('/profile', ProfileController::class, 'show');
 $routing->post('/profile', ProfileController::class, 'update');
 $routing->get('/settings', SettingsController::class, 'show');

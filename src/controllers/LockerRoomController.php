@@ -185,6 +185,108 @@ final class LockerRoomController extends AppController
     }
 
     /**
+     * Endpoint JSON (POST /api/locker-room/payment) do asynchronicznego rozliczania wpłat BLIK.
+     */
+    public function apiTogglePayment(): void
+    {
+        $user = $this->requireApiUser($this->authService);
+        if ($user === null) {
+            return;
+        }
+
+        $payload = $this->readJsonBody();
+        if ($payload === null) {
+            $this->jsonError('Nieprawidłowy format danych JSON.', 400, 'invalid_json');
+            return;
+        }
+
+        $gameId = $this->parsePositiveInt($payload['game_id'] ?? null);
+        $participantUserId = $this->parsePositiveInt($payload['participant_user_id'] ?? null);
+        $isPaid = $this->parseStrictBool($payload['paid'] ?? null);
+
+        if ($gameId === null || $participantUserId === null || $isPaid === null) {
+            $this->jsonError(
+                'Podaj poprawne dane rozliczenia (game_id, participant_user_id, paid).',
+                422,
+                'validation_error',
+            );
+            return;
+        }
+
+        $game = $this->gameRepository->findById($gameId);
+        if ($game === null) {
+            $this->jsonError('Nie znaleziono wskazanej szatni.', 404, 'game_not_found');
+            return;
+        }
+
+        if (!$user->canManageGame($game->getOrganizerId())) {
+            $this->jsonError(
+                'Tylko organizator tej ustawki lub moderator rejonu może rozliczać zrzutki BLIK.',
+                403,
+                'forbidden',
+            );
+            return;
+        }
+
+        $costPerPerson = $game->getCostPerPerson();
+        if ($costPerPerson <= 0) {
+            $this->jsonError(
+                'Ta ustawka jest bezpłatna i nie wymaga rozliczania zrzutki.',
+                422,
+                'free_game',
+            );
+            return;
+        }
+
+        $updated = $this->gameParticipantRepository->markPaid(
+            gameId: $gameId,
+            userId: $participantUserId,
+            isPaid: $isPaid,
+        );
+
+        if (!$updated) {
+            $this->jsonError(
+                'Nie znaleziono wskazanego gracza w składzie tej szatni.',
+                404,
+                'participant_not_found',
+            );
+            return;
+        }
+
+        $participants = $this->gameParticipantRepository->findByGameId($gameId);
+        $summary = $this->computeFinanceSummary($game, $participants);
+
+        $updatedParticipant = null;
+        $currentUserId = (int) $user->getId();
+        foreach ($participants as $participant) {
+            if ($participant->getUserId() === $participantUserId && $participant->isSquad()) {
+                $nickname = $participant->getUserNickname() ?? ('Gracz #' . $participantUserId);
+                $isMe = $participantUserId === $currentUserId;
+                $paidNow = $participant->isPaid();
+                $updatedParticipant = [
+                    'userId' => $participantUserId,
+                    'nickname' => mb_strtoupper($nickname),
+                    'paid' => $paidNow,
+                    'statusLabel' => $paidNow ? 'OPŁACONE' : 'CZEKA (' . $costPerPerson . ' PLN)',
+                    'actionLabel' => $paidNow ? ($isMe ? 'POTWIERDZONE' : 'ROZLICZONY') : 'DO ROZLICZENIA',
+                    'nextPaid' => $paidNow ? 0 : 1,
+                ];
+                break;
+            }
+        }
+
+        $this->json([
+            'ok' => true,
+            'message' => $isPaid
+                ? 'Potwierdzono rozliczenie wpłaty BLIK w składzie.'
+                : 'Cofnięto potwierdzenie wpłaty gracza.',
+            'gameId' => $gameId,
+            'participant' => $updatedParticipant,
+            'summary' => $summary,
+        ]);
+    }
+
+    /**
      * @param list<array{id: int, shortLabel: string}> $userGames
      * @param array<string, mixed> $activeGame
      */
@@ -227,12 +329,9 @@ final class LockerRoomController extends AppController
         $canManage = $currentUser->canManageGame($game->getOrganizerId());
         $gameId = (int) $game->getId();
         $costPerPerson = $game->getCostPerPerson();
-        $targetAmount = $costPerPerson > 0 ? $game->getTotalCost() : 0;
 
         $squad = [];
         $bench = [];
-        $paidCount = 0;
-        $unpaidCount = 0;
         $squadSlotIndex = 1;
         $benchIndex = 1;
 
@@ -252,11 +351,6 @@ final class LockerRoomController extends AppController
             }
 
             $isPaid = $costPerPerson === 0 || $participant->isPaid();
-            if ($isPaid) {
-                $paidCount++;
-            } else {
-                $unpaidCount++;
-            }
 
             $isOrganizer = $participant->getUserId() === $game->getOrganizerId();
             $isMe = $participant->getUserId() === $currentUserId;
@@ -280,25 +374,9 @@ final class LockerRoomController extends AppController
             $squadSlotIndex++;
         }
 
-        $slotsFilled = count($squad);
-        $slotsTotal = $game->getPlayersLimit();
-        $collectedAmount = $costPerPerson > 0 ? min($targetAmount, $paidCount * $costPerPerson) : 0;
-        $missingAmount = max(0, $targetAmount - $collectedAmount);
-        $progressPercent = $targetAmount > 0
-            ? (int) min(100, round(($collectedAmount / $targetAmount) * 100))
-            : 100;
-
+        $summary = $this->computeFinanceSummary($game, $participants);
         $startsAt = $game->getStartsAtDateTime();
         $timePrefix = $startsAt !== null ? mb_strtoupper($startsAt->format('d.m H:i')) . ' • ' : '';
-        $endsAt = $startsAt?->modify('+' . $game->getDurationMinutes() . ' minutes');
-        $isFinished = $endsAt !== null && $endsAt->getTimestamp() < time();
-
-        $statusBadge = match (true) {
-            $isFinished && $unpaidCount > 0 => 'ZAKOŃCZONA • DO ROZLICZENIA!',
-            $unpaidCount > 0 => 'DO ROZLICZENIA!',
-            $costPerPerson > 0 => 'OPŁACONO W CAŁOŚCI',
-            default => 'ZBIÓRKA BEZPŁATNA',
-        };
 
         return [
             'id' => $gameId,
@@ -308,21 +386,21 @@ final class LockerRoomController extends AppController
                 : 'ROLA: KAPITAN',
             'code' => 'USTAWKA #' . str_pad((string) $gameId, 3, '0', STR_PAD_LEFT),
             'sportTag' => mb_strtoupper($game->getSportLabel()),
-            'statusBadge' => $statusBadge,
+            'statusBadge' => $summary['statusBadge'],
             'alertBanner' => $game->getAlertBanner(),
             'reservationCode' => $game->getReservationCode() ?? ('USTAWKA #' . $gameId),
             'title' => $timePrefix . mb_strtoupper($game->getTitle()),
             'shortLabel' => $this->formatShortTabLabel($game, $pitch),
             'location' => $pitch->getName() . ' (' . $pitch->getFullAddress() . ')',
-            'costPerPerson' => $costPerPerson,
-            'targetAmount' => $targetAmount,
-            'collectedAmount' => $collectedAmount,
-            'missingAmount' => $missingAmount,
-            'progressPercent' => $progressPercent,
-            'slotsFilled' => $slotsFilled,
-            'slotsTotal' => $slotsTotal,
-            'paidCount' => $paidCount,
-            'unpaidCount' => $unpaidCount,
+            'costPerPerson' => $summary['costPerPerson'],
+            'targetAmount' => $summary['targetAmount'],
+            'collectedAmount' => $summary['collectedAmount'],
+            'missingAmount' => $summary['missingAmount'],
+            'progressPercent' => $summary['progressPercent'],
+            'slotsFilled' => $summary['slotsFilled'],
+            'slotsTotal' => $summary['slotsTotal'],
+            'paidCount' => $summary['paidCount'],
+            'unpaidCount' => $summary['unpaidCount'],
             'organizer' => [
                 'initials' => $this->extractInitials($organizer->getNickname()),
                 'nickname' => mb_strtoupper($organizer->getNickname()),
@@ -391,5 +469,110 @@ final class LockerRoomController extends AppController
         }
 
         return mb_strtoupper(mb_substr(trim($nickname), 0, 2)) ?: 'GR';
+    }
+
+    /**
+     * Oblicza aktualne podsumowanie finansowe i frekwencyjne szatni (wspólne dla SSR i API JSON).
+     *
+     * @param list<GameParticipant> $participants
+     * @return array{
+     *     costPerPerson: int,
+     *     targetAmount: int,
+     *     collectedAmount: int,
+     *     missingAmount: int,
+     *     progressPercent: int,
+     *     slotsFilled: int,
+     *     slotsTotal: int,
+     *     paidCount: int,
+     *     unpaidCount: int,
+     *     statusBadge: string,
+     *     isSettled: bool
+     * }
+     */
+    private function computeFinanceSummary(Game $game, array $participants): array
+    {
+        $costPerPerson = $game->getCostPerPerson();
+        $targetAmount = $costPerPerson > 0 ? $game->getTotalCost() : 0;
+        $slotsFilled = 0;
+        $paidCount = 0;
+        $unpaidCount = 0;
+
+        foreach ($participants as $participant) {
+            if (!$participant->isSquad()) {
+                continue;
+            }
+
+            $slotsFilled++;
+            $isPaid = $costPerPerson === 0 || $participant->isPaid();
+            if ($isPaid) {
+                $paidCount++;
+            } else {
+                $unpaidCount++;
+            }
+        }
+
+        $slotsTotal = $game->getPlayersLimit();
+        $collectedAmount = $costPerPerson > 0 ? min($targetAmount, $paidCount * $costPerPerson) : 0;
+        $missingAmount = max(0, $targetAmount - $collectedAmount);
+        $progressPercent = $targetAmount > 0
+            ? (int) min(100, round(($collectedAmount / $targetAmount) * 100))
+            : 100;
+
+        $startsAt = $game->getStartsAtDateTime();
+        $endsAt = $startsAt?->modify('+' . $game->getDurationMinutes() . ' minutes');
+        $isFinished = $endsAt !== null && $endsAt->getTimestamp() < time();
+
+        $statusBadge = match (true) {
+            $isFinished && $unpaidCount > 0 => 'ZAKOŃCZONA • DO ROZLICZENIA!',
+            $unpaidCount > 0 => 'DO ROZLICZENIA!',
+            $costPerPerson > 0 => 'OPŁACONO W CAŁOŚCI',
+            default => 'ZBIÓRKA BEZPŁATNA',
+        };
+
+        return [
+            'costPerPerson' => $costPerPerson,
+            'targetAmount' => $targetAmount,
+            'collectedAmount' => $collectedAmount,
+            'missingAmount' => $missingAmount,
+            'progressPercent' => $progressPercent,
+            'slotsFilled' => $slotsFilled,
+            'slotsTotal' => $slotsTotal,
+            'paidCount' => $paidCount,
+            'unpaidCount' => $unpaidCount,
+            'statusBadge' => $statusBadge,
+            'isSettled' => $unpaidCount === 0,
+        ];
+    }
+
+    private function parsePositiveInt(mixed $value): ?int
+    {
+        if (is_int($value)) {
+            return $value > 0 ? $value : null;
+        }
+
+        if (is_string($value) && ctype_digit($value)) {
+            $parsed = (int) $value;
+
+            return $parsed > 0 ? $parsed : null;
+        }
+
+        return null;
+    }
+
+    private function parseStrictBool(mixed $value): ?bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if ($value === 1 || $value === '1') {
+            return true;
+        }
+
+        if ($value === 0 || $value === '0') {
+            return false;
+        }
+
+        return null;
     }
 }
