@@ -342,6 +342,100 @@ final class GameController extends AppController
         exit;
     }
 
+    /**
+     * Endpoint JSON (POST /api/games/{id}/join) do asynchronicznego dołączania i wypisywania.
+     */
+    public function apiJoin(int $id): void
+    {
+        $currentUser = $this->requireApiUser($this->authService);
+        if ($currentUser === null) {
+            return;
+        }
+
+        $game = $this->gameRepository->findById($id);
+        if ($game === null) {
+            $this->jsonError('Nie znaleziono wskazanej ustawki.', 404, 'game_not_found');
+            return;
+        }
+
+        $payload = $this->readJsonBody();
+        if ($payload === null) {
+            $this->jsonError('Nieprawidłowy format danych JSON.', 400, 'invalid_json');
+            return;
+        }
+
+        $action = is_string($payload['action'] ?? null) ? trim($payload['action']) : '';
+        if (!in_array($action, ['join', 'leave'], true)) {
+            $this->jsonError(self::ERROR_STATUS_MESSAGES['invalid_action'], 422, 'invalid_action');
+            return;
+        }
+
+        $userId = (int) $currentUser->getId();
+        $statusKey = '';
+
+        if ($action === 'join') {
+            $result = $this->gameParticipantRepository->joinGame(
+                $id,
+                $userId,
+                $game->getPlayersLimit(),
+            );
+
+            if ($result === GameParticipantRepository::JOIN_RESULT_ALREADY_JOINED) {
+                $this->jsonError(self::ERROR_STATUS_MESSAGES['already_joined'], 409, 'already_joined');
+                return;
+            }
+
+            $statusKey = $result === GameParticipantRepository::JOIN_RESULT_BENCH
+                ? 'bench'
+                : 'joined';
+        } else {
+            $removed = $this->gameParticipantRepository->leaveGame($id, $userId);
+            if (!$removed) {
+                $this->jsonError(self::ERROR_STATUS_MESSAGES['not_joined'], 409, 'not_joined');
+                return;
+            }
+
+            $statusKey = 'left';
+        }
+
+        $participants = $this->gameParticipantRepository->findByGameId($id);
+        $squadNames = [];
+        $isJoined = false;
+        $myStatus = null;
+
+        foreach ($participants as $participant) {
+            if ($participant->getUserId() === $userId) {
+                $isJoined = true;
+                $myStatus = $participant->getStatus();
+            }
+
+            if ($participant->isSquad()) {
+                $squadNames[] = $participant->getUserNickname() ?? ('Gracz #' . $participant->getUserId());
+            }
+        }
+
+        $slotsFilled = count($squadNames);
+        $slotsTotal = $game->getPlayersLimit();
+        $missingPlayers = max(0, $slotsTotal - $slotsFilled);
+        $fillPercent = $slotsTotal > 0 ? (int) round(($slotsFilled / $slotsTotal) * 100) : 0;
+
+        $this->json([
+            'ok' => true,
+            'status' => $statusKey,
+            'message' => self::STATUS_MESSAGES[$statusKey] ?? 'Zaktualizowano Twój udział w ustawce.',
+            'game' => [
+                'id' => $id,
+                'slotsFilled' => $slotsFilled,
+                'slotsTotal' => $slotsTotal,
+                'missingPlayers' => $missingPlayers,
+                'fillPercent' => $fillPercent,
+                'participants' => $squadNames,
+                'isJoined' => $isJoined,
+                'myStatus' => $myStatus,
+            ],
+        ]);
+    }
+
     private function renderGameDetails(
         array $game,
         ?string $actionMessage = null,
