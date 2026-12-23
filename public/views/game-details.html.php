@@ -75,6 +75,12 @@
             </div>
         <?php endif; ?>
 
+        <!-- Dynamiczny komunikat dla asynchronicznego zapisu/wypisania fetch() -->
+        <div id="details-async-alert" class="auth-alert auth-alert-success" role="status" aria-live="polite" hidden>
+            <span class="alert-icon" aria-hidden="true">✔</span>
+            <span class="alert-message"></span>
+        </div>
+
         <div class="details-grid">
             <!-- Lewa / główna kolumna -->
             <div class="details-main-column">
@@ -85,7 +91,7 @@
                             <span class="match-discipline-badge"><?= htmlspecialchars($sport, ENT_QUOTES, 'UTF-8') ?></span>
                             <span class="details-id-tag">#<?= $gameId ?></span>
                         </div>
-                        <span class="details-slots-pill<?= $missingPlayers <= 1 ? ' is-urgent' : '' ?>">
+                        <span id="details-slots-pill" class="details-slots-pill<?= $missingPlayers <= 1 ? ' is-urgent' : '' ?>">
                             <?= $missingPlayers > 0 ? 'Brakuje ' . $missingPlayers : 'Komplet' ?>
                         </span>
                     </header>
@@ -132,9 +138,10 @@
                     <div class="details-slots-box">
                         <div class="details-slots-header">
                             <span>Zapełnienie składu</span>
-                            <strong><?= $slotsFilled ?> / <?= $slotsTotal ?> graczy (<?= $fillPercent ?>%)</strong>
+                            <strong id="details-slots-summary"><?= $slotsFilled ?> / <?= $slotsTotal ?> graczy (<?= $fillPercent ?>%)</strong>
                         </div>
                         <div
+                            id="details-progress-track"
                             class="details-progress-track"
                             role="progressbar"
                             aria-valuenow="<?= $fillPercent ?>"
@@ -142,7 +149,7 @@
                             aria-valuemax="100"
                             aria-label="Zapełnienie składu"
                         >
-                            <div class="details-progress-fill" style="width: <?= $fillPercent ?>%;"></div>
+                            <div id="details-progress-fill" class="details-progress-fill" style="width: <?= $fillPercent ?>%;"></div>
                         </div>
                     </div>
                 </article>
@@ -171,14 +178,12 @@
                     <header class="details-participants-header">
                         <h3 id="details-participants-heading" class="details-section-title">
                             <span aria-hidden="true">👥</span>
-                            <span>ZAPISANY SKŁAD (<?= $slotsFilled ?>/<?= $slotsTotal ?>)</span>
+                            <span id="details-participants-title-count">ZAPISANY SKŁAD (<?= $slotsFilled ?>/<?= $slotsTotal ?>)</span>
                         </h3>
-                        <?php if ($missingPlayers > 0): ?>
-                            <span class="details-open-slots-tag">+<?= $missingPlayers ?> wolne</span>
-                        <?php endif; ?>
+                        <span id="details-open-slots-tag" class="details-open-slots-tag"<?= $missingPlayers === 0 ? ' hidden' : '' ?>>+<?= $missingPlayers ?> wolne</span>
                     </header>
 
-                    <ul class="details-participants-list">
+                    <ul id="details-participants-list" class="details-participants-list">
                         <?php foreach ($participants as $index => $participant): ?>
                             <li class="details-participant-chip">
                                 <span class="participant-index"><?= $index + 1 ?>.</span>
@@ -218,6 +223,7 @@
                 <section class="details-action-card" aria-labelledby="details-action-heading">
                     <h3 id="details-action-heading" class="details-side-overline">TWÓJ UDZIAŁ</h3>
 
+                    <div id="details-action-body" data-game-id="<?= $gameId ?>">
                     <?php if ($isJoined): ?>
                         <p class="details-action-status is-joined">
                             <span aria-hidden="true">✔</span>
@@ -227,7 +233,7 @@
                             <span aria-hidden="true">👕</span>
                             <span>OTWÓRZ SZATNIĘ I SKŁADKI</span>
                         </a>
-                        <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form">
+                        <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form" data-async-join-form>
                             <input type="hidden" name="action" value="leave">
                             <button type="submit" class="details-leave-btn"><?= $myStatus === 'bench' ? 'Wypisz się z ławki' : 'Wypisz się ze składu' ?></button>
                         </form>
@@ -239,7 +245,7 @@
                                 Brak wolnych miejsc w składzie • Możesz zapisać się na ławkę rezerwowych.
                             <?php endif; ?>
                         </p>
-                        <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form">
+                        <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form" data-async-join-form>
                             <input type="hidden" name="action" value="join">
                             <button type="submit" class="details-join-btn">
                                 <span aria-hidden="true">⚡</span>
@@ -251,6 +257,7 @@
                             <span>PODGLĄD SZATNI</span>
                         </a>
                     <?php endif; ?>
+                    </div>
                 </section>
 
                 <?php if ($canManage): ?>
