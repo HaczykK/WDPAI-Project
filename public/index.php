@@ -16,6 +16,7 @@ use App\Controller\SettingsController;
 use App\Database;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
+use App\Repository\LoginAttemptRepository;
 use App\Repository\PitchRepository;
 use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
@@ -63,6 +64,7 @@ $routing = new Routing([
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             $getAuthService(),
+            new LoginAttemptRepository($connection),
         ));
     },
     RegionController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {

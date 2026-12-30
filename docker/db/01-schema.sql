@@ -141,3 +141,22 @@ CREATE TABLE IF NOT EXISTS user_stickers (
 );
 
 CREATE INDEX IF NOT EXISTS user_stickers_user_awarded_idx ON user_stickers (user_id, awarded_at DESC);
+
+-- Audyt nieudanych prób logowania oraz źródło danych dla blokady brute-force (bez przechowywania haseł)
+CREATE TABLE IF NOT EXISTS login_attempts (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    login_identifier VARCHAR(255) NOT NULL,
+    ip_address VARCHAR(45) NOT NULL,
+    user_agent VARCHAR(255) NULL,
+    reason VARCHAR(40) NOT NULL,
+    attempted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    cleared_at TIMESTAMPTZ NULL,
+    CONSTRAINT login_attempts_reason_check CHECK (
+        reason IN ('invalid_credentials', 'account_banned', 'rate_limited')
+    )
+);
+
+CREATE INDEX IF NOT EXISTS login_attempts_ip_attempted_idx
+    ON login_attempts (ip_address, attempted_at DESC);
+CREATE INDEX IF NOT EXISTS login_attempts_login_attempted_idx
+    ON login_attempts (LOWER(login_identifier), attempted_at DESC);

@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Model\User;
 use App\Model\UserSettings;
+use App\Repository\LoginAttemptRepository;
 use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
@@ -29,6 +30,7 @@ final class SecurityController extends AppController
         private UserSettingsRepository $userSettingsRepository,
         private StickerRepository $stickerRepository,
         private AuthService $authService,
+        private LoginAttemptRepository $loginAttemptRepository,
     ) {
     }
 
@@ -65,6 +67,7 @@ final class SecurityController extends AppController
         $errorMessage = $this->validateLogin($login, $password);
 
         if ($errorMessage !== null) {
+            http_response_code(422);
             $this->render('login', [
                 'pageTitle' => 'DoGrywka - Zaloguj się',
                 'errorMessage' => $errorMessage,
@@ -73,9 +76,29 @@ final class SecurityController extends AppController
             return;
         }
 
+        $clientIp = $this->resolveClientIp();
+        $userAgent = is_string($_SERVER['HTTP_USER_AGENT'] ?? null) ? $_SERVER['HTTP_USER_AGENT'] : null;
+
+        $recentFailures = $this->loginAttemptRepository->countRecentFailures($login, $clientIp);
+        if ($recentFailures >= LoginAttemptRepository::MAX_ATTEMPTS) {
+            $retryAfterSeconds = $this->loginAttemptRepository->secondsUntilUnlock($login, $clientIp);
+            $this->auditFailedLogin($login, $clientIp, LoginAttemptRepository::REASON_RATE_LIMITED, $userAgent);
+            $this->renderRateLimitedLogin($oldInput, $retryAfterSeconds);
+            return;
+        }
+
         $user = $this->userRepository->findByLogin($login);
 
         if ($user === null || !password_verify($password, $user->getPasswordHash())) {
+            $this->auditFailedLogin($login, $clientIp, LoginAttemptRepository::REASON_INVALID_CREDENTIALS, $userAgent);
+
+            if ($recentFailures + 1 >= LoginAttemptRepository::MAX_ATTEMPTS) {
+                $retryAfterSeconds = $this->loginAttemptRepository->secondsUntilUnlock($login, $clientIp);
+                $this->renderRateLimitedLogin($oldInput, $retryAfterSeconds);
+                return;
+            }
+
+            http_response_code(401);
             $this->render('login', [
                 'pageTitle' => 'DoGrywka - Zaloguj się',
                 'errorMessage' => 'Nieprawidłowy e-mail/login lub hasło.',
@@ -85,6 +108,8 @@ final class SecurityController extends AppController
         }
 
         if ($user->isBanned()) {
+            $this->auditFailedLogin($login, $clientIp, LoginAttemptRepository::REASON_ACCOUNT_BANNED, $userAgent);
+            http_response_code(403);
             $this->render('login', [
                 'pageTitle' => 'DoGrywka - Zaloguj się',
                 'errorMessage' => 'To konto zostało zablokowane przez moderatora rejonu.',
@@ -93,6 +118,7 @@ final class SecurityController extends AppController
             return;
         }
 
+        $this->loginAttemptRepository->clearActiveWindow($login, $clientIp);
         $this->authService->login($user);
 
         header('Location: /home', true, 303);
@@ -122,6 +148,61 @@ final class SecurityController extends AppController
         }
 
         return null;
+    }
+
+    /**
+     * @param array{login: string} $oldInput
+     */
+    private function renderRateLimitedLogin(array $oldInput, int $retryAfterSeconds): void
+    {
+        $waitMinutes = max(1, (int) ceil($retryAfterSeconds / 60));
+
+        http_response_code(429);
+        header('Retry-After: ' . max(1, $retryAfterSeconds));
+
+        $this->render('login', [
+            'pageTitle' => 'DoGrywka - Zaloguj się',
+            'errorMessage' => sprintf(
+                'Zbyt wiele nieudanych prób logowania. Konto zostało tymczasowo zablokowane — spróbuj ponownie za ok. %d min.',
+                $waitMinutes,
+            ),
+            'oldInput' => $oldInput,
+        ]);
+    }
+
+    private function auditFailedLogin(
+        string $login,
+        string $clientIp,
+        string $reason,
+        ?string $userAgent,
+    ): void {
+        $this->loginAttemptRepository->recordFailure($login, $clientIp, $reason, $userAgent);
+
+        $safeLogin = preg_replace('/[\r\n\t]+/', ' ', mb_substr(trim($login), 0, 120)) ?? '';
+        error_log(sprintf(
+            '[DOGRYWKA_AUTH_AUDIT] failed_login login="%s" ip="%s" reason="%s"',
+            $safeLogin,
+            $clientIp,
+            $reason,
+        ));
+    }
+
+    private function resolveClientIp(): string
+    {
+        $forwardedFor = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        if (is_string($forwardedFor) && trim($forwardedFor) !== '') {
+            $firstHop = trim(explode(',', $forwardedFor)[0]);
+            if (filter_var($firstHop, FILTER_VALIDATE_IP) !== false) {
+                return $firstHop;
+            }
+        }
+
+        $remoteAddr = $_SERVER['REMOTE_ADDR'] ?? null;
+        if (is_string($remoteAddr) && filter_var(trim($remoteAddr), FILTER_VALIDATE_IP) !== false) {
+            return trim($remoteAddr);
+        }
+
+        return '0.0.0.0';
     }
 
     public function forgotPassword(): void
