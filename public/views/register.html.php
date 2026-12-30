@@ -123,6 +123,8 @@
                                     name="nickname"
                                     class="form-input"
                                     placeholder="np. kamil_orlik"
+                                    minlength="3"
+                                    maxlength="30"
                                     value="<?= htmlspecialchars((string) ($oldInput['nickname'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                     required
                                     autocomplete="username"
@@ -143,6 +145,7 @@
                                     name="email"
                                     class="form-input"
                                     placeholder="np. kamil@blok.pl"
+                                    maxlength="254"
                                     value="<?= htmlspecialchars((string) ($oldInput['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                     required
                                     autocomplete="email"
@@ -162,7 +165,9 @@
                                     id="register-password"
                                     name="password"
                                     class="form-input"
-                                    placeholder="Minimum 8 znaków"
+                                    placeholder="Min. 8 znaków (a-z, A-Z, 0-9)"
+                                    minlength="8"
+                                    maxlength="128"
                                     required
                                     autocomplete="new-password"
                                     aria-describedby="register-password-strength-label register-password-error"
@@ -198,6 +203,8 @@
                                     name="password_confirm"
                                     class="form-input"
                                     placeholder="Powtórz hasło"
+                                    minlength="8"
+                                    maxlength="128"
                                     required
                                     autocomplete="new-password"
                                     aria-describedby="register-password-confirm-error"

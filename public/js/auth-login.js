@@ -5,6 +5,8 @@
     'use strict';
 
     const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const MAX_LOGIN_LENGTH = 254;
+    const MAX_PASSWORD_LENGTH = 128;
 
     function initPasswordToggles() {
         const buttons = document.querySelectorAll('[data-toggle-password]');
@@ -74,6 +76,8 @@
 
             if (value === '') {
                 message = 'Podaj adres e-mail lub login.';
+            } else if (value.length > MAX_LOGIN_LENGTH) {
+                message = 'Adres e-mail lub login nie może przekraczać 254 znaków.';
             } else if (value.indexOf('@') !== -1 && !EMAIL_REGEX.test(value)) {
                 message = 'Podaj poprawny adres e-mail lub wpisz swój nick.';
             }
@@ -91,6 +95,8 @@
 
             if (value === '') {
                 message = 'Podaj hasło.';
+            } else if (value.length > MAX_PASSWORD_LENGTH) {
+                message = 'Hasło nie może przekraczać 128 znaków.';
             }
 
             if (forceDisplay || touched.password || hasSubmitted) {

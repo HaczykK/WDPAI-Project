@@ -15,6 +15,10 @@ use PDOException;
 
 final class SecurityController extends AppController
 {
+    public const MAX_EMAIL_LENGTH = 254;
+    public const MIN_PASSWORD_LENGTH = 8;
+    public const MAX_PASSWORD_LENGTH = 128;
+
     private const LOGIN_STATUS_MESSAGES = [
         'registered' => 'Konto zostało utworzone! Otrzymałeś powitalną vlepkę #01 — możesz się teraz zalogować.',
         'logged_out' => 'Wylogowano pomyślnie. Do zobaczenia na boisku!',
@@ -143,8 +147,16 @@ final class SecurityController extends AppController
             return 'Podaj adres e-mail lub login.';
         }
 
+        if (mb_strlen($login) > self::MAX_EMAIL_LENGTH) {
+            return 'Adres e-mail lub login nie może przekraczać 254 znaków.';
+        }
+
         if ($password === '') {
             return 'Podaj hasło.';
+        }
+
+        if (mb_strlen($password) > self::MAX_PASSWORD_LENGTH) {
+            return 'Hasło nie może przekraczać 128 znaków.';
         }
 
         return null;
@@ -227,6 +239,7 @@ final class SecurityController extends AppController
         $errorMessage = $this->validateForgotPassword($email);
 
         if ($errorMessage !== null) {
+            http_response_code(422);
             $this->render('forgot-password', [
                 'pageTitle' => 'DoGrywka - Odzyskiwanie hasła',
                 'errorMessage' => $errorMessage,
@@ -246,6 +259,10 @@ final class SecurityController extends AppController
     {
         if ($email === '') {
             return 'Podaj adres e-mail przypisany do konta.';
+        }
+
+        if (mb_strlen($email) > self::MAX_EMAIL_LENGTH) {
+            return 'Adres e-mail nie może przekraczać 254 znaków.';
         }
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -293,6 +310,7 @@ final class SecurityController extends AppController
         );
 
         if ($errorMessage !== null) {
+            http_response_code(422);
             $this->render('register', [
                 'pageTitle' => 'DoGrywka - Zarejestruj się',
                 'errorMessage' => $errorMessage,
@@ -302,6 +320,7 @@ final class SecurityController extends AppController
         }
 
         if ($this->userRepository->existsByNickname($nickname)) {
+            http_response_code(409);
             $this->render('register', [
                 'pageTitle' => 'DoGrywka - Zarejestruj się',
                 'errorMessage' => 'Ten nick jest już zajęty. Wybierz inny.',
@@ -311,6 +330,7 @@ final class SecurityController extends AppController
         }
 
         if ($this->userRepository->existsByEmail($email)) {
+            http_response_code(409);
             $this->render('register', [
                 'pageTitle' => 'DoGrywka - Zarejestruj się',
                 'errorMessage' => 'Konto z tym adresem e-mail już istnieje.',
@@ -339,6 +359,7 @@ final class SecurityController extends AppController
             });
         } catch (PDOException $exception) {
             if ($exception->getCode() === '23505') {
+                http_response_code(409);
                 $this->render('register', [
                     'pageTitle' => 'DoGrywka - Zarejestruj się',
                     'errorMessage' => 'Konto o takim nicku lub adresie e-mail już istnieje.',
@@ -369,12 +390,13 @@ final class SecurityController extends AppController
             return 'Nick może zawierać tylko litery, cyfry i podkreślnik (_).';
         }
 
-        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            return 'Podaj poprawny adres e-mail.';
+        if ($email === '' || mb_strlen($email) > self::MAX_EMAIL_LENGTH || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            return 'Podaj poprawny adres e-mail (maks. 254 znaki).';
         }
 
-        if (mb_strlen($password) < 8) {
-            return 'Hasło musi mieć co najmniej 8 znaków.';
+        $passwordError = $this->validatePasswordStrength($password);
+        if ($passwordError !== null) {
+            return $passwordError;
         }
 
         if ($password !== $passwordConfirm) {
@@ -383,6 +405,28 @@ final class SecurityController extends AppController
 
         if (!$acceptTerms) {
             return 'Musisz zaakceptować zasady rejonu i regulamin.';
+        }
+
+        return null;
+    }
+
+    private function validatePasswordStrength(string $password): ?string
+    {
+        $length = mb_strlen($password);
+        if ($length < self::MIN_PASSWORD_LENGTH) {
+            return 'Hasło musi mieć co najmniej 8 znaków.';
+        }
+
+        if ($length > self::MAX_PASSWORD_LENGTH) {
+            return 'Hasło nie może przekraczać 128 znaków.';
+        }
+
+        if (
+            preg_match('/[a-z]/', $password) !== 1
+            || preg_match('/[A-Z]/', $password) !== 1
+            || preg_match('/\d/', $password) !== 1
+        ) {
+            return 'Hasło musi zawierać co najmniej jedną małą literę, jedną wielką literę oraz jedną cyfrę.';
         }
 
         return null;

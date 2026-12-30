@@ -126,6 +126,7 @@
                                     name="login"
                                     class="form-input"
                                     placeholder="np. twoj_nick lub email@blok.pl"
+                                    maxlength="254"
                                     value="<?= htmlspecialchars((string) ($oldInput['login'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                     required
                                     autocomplete="username"
@@ -149,6 +150,7 @@
                                     name="password"
                                     class="form-input"
                                     placeholder="••••••••••••"
+                                    maxlength="128"
                                     required
                                     autocomplete="current-password"
                                     aria-describedby="password-field-error"

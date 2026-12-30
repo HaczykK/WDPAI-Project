@@ -7,6 +7,8 @@
 
     const NICKNAME_REGEX = /^[a-zA-Z0-9_]+$/;
     const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const MAX_EMAIL_LENGTH = 254;
+    const MAX_PASSWORD_LENGTH = 128;
 
     function initPasswordToggles() {
         const buttons = document.querySelectorAll('[data-toggle-password]');
@@ -182,8 +184,8 @@
             const value = emailInput.value.trim();
             let message = '';
 
-            if (value === '' || !EMAIL_REGEX.test(value)) {
-                message = 'Podaj poprawny adres e-mail.';
+            if (value === '' || value.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(value)) {
+                message = 'Podaj poprawny adres e-mail (maks. 254 znaki).';
             }
 
             if (forceDisplay || touched.email || hasSubmitted) {
@@ -199,6 +201,10 @@
 
             if (value.length < 8) {
                 message = 'Hasło musi mieć co najmniej 8 znaków.';
+            } else if (value.length > MAX_PASSWORD_LENGTH) {
+                message = 'Hasło nie może przekraczać 128 znaków.';
+            } else if (!/[a-z]/.test(value) || !/[A-Z]/.test(value) || !/\d/.test(value)) {
+                message = 'Hasło musi zawierać co najmniej jedną małą literę, jedną wielką literę oraz jedną cyfrę.';
             }
 
             if (forceDisplay || touched.password || hasSubmitted) {

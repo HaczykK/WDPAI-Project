@@ -109,6 +109,7 @@
                                     name="email"
                                     class="form-input"
                                     placeholder="np. kapi@osiedle.pl"
+                                    maxlength="254"
                                     value="<?= htmlspecialchars((string) ($oldInput['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                                     required
                                     autocomplete="email"
