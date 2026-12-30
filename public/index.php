@@ -25,6 +25,28 @@ use App\Routing;
 use App\Service\AuthService;
 use App\Service\CsrfService;
 
+$forceHttps = in_array(
+    strtolower(trim((string) (getenv('APP_FORCE_HTTPS') ?: ''))),
+    ['1', 'true', 'yes', 'on'],
+    true,
+);
+
+if ($forceHttps && !AuthService::isHttpsRequest()) {
+    $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $requestPath = (string) (parse_url($requestUri, PHP_URL_PATH) ?: '/');
+    $isAuthRoute = in_array($requestPath, ['/', '/login', '/register', '/forgot-password', '/reset-password'], true)
+        || str_starts_with($requestPath, '/login/')
+        || str_starts_with($requestPath, '/auth/');
+
+    if ($isAuthRoute) {
+        $host = trim((string) ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+        $statusCode = in_array($method, ['GET', 'HEAD'], true) ? 301 : 308;
+        header('Location: https://' . $host . $requestUri, true, $statusCode);
+        exit;
+    }
+}
+
 $database = null;
 $getConnection = static function () use (&$database): PDO {
     $database ??= new Database();
@@ -32,11 +54,16 @@ $getConnection = static function () use (&$database): PDO {
     return $database->connect();
 };
 
+$userRepository = null;
+$getUserRepository = static function () use (&$userRepository, $getConnection): UserRepository {
+    $userRepository ??= new UserRepository($getConnection());
+
+    return $userRepository;
+};
+
 $authService = null;
-$getAuthService = static function () use (&$authService, $getConnection): AuthService {
-    $authService ??= new AuthService(
-        static fn (): UserRepository => new UserRepository($getConnection()),
-    );
+$getAuthService = static function () use (&$authService, $getUserRepository): AuthService {
+    $authService ??= new AuthService($getUserRepository);
 
     return $authService;
 };
@@ -56,23 +83,23 @@ $attachCsrf = static function (AppController $controller) use ($getCsrfService):
 
 $routing = new Routing([
     DefaultController::class => static fn (): DefaultController => new DefaultController(),
-    SecurityController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+    SecurityController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new SecurityController(
-            new UserRepository($connection),
+            $getUserRepository(),
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             $getAuthService(),
             new LoginAttemptRepository($connection),
         ));
     },
-    RegionController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+    RegionController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new RegionController(
             $getAuthService(),
-            new UserRepository($connection),
+            $getUserRepository(),
             new UserSettingsRepository($connection),
             new GameRepository($connection),
         ));
@@ -87,12 +114,12 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         ));
     },
-    ProfileController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+    ProfileController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new ProfileController(
             $getAuthService(),
-            new UserRepository($connection),
+            $getUserRepository(),
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             new GameParticipantRepository($connection),
@@ -118,13 +145,13 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         ));
     },
-    ModerationController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+    ModerationController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new ModerationController(
             $getAuthService(),
             new GameRepository($connection),
-            new UserRepository($connection),
+            $getUserRepository(),
         ));
     },
 ]);

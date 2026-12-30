@@ -13,7 +13,18 @@ use RuntimeException;
  */
 final class UserRepository
 {
-    private const BASE_SELECT = '
+    /**
+     * Minimalny zestaw kolumn użytkownika (bez password_hash) używany poza logowaniem.
+     */
+    private const PUBLIC_SELECT = '
+        SELECT id, nickname, email, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at
+        FROM users
+    ';
+
+    /**
+     * Rozszerzony zestaw kolumn (z password_hash) używany wyłącznie podczas weryfikacji logowania.
+     */
+    private const AUTH_SELECT = '
         SELECT id, nickname, email, password_hash, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at
         FROM users
     ';
@@ -80,7 +91,7 @@ final class UserRepository
         }
 
         $statement = $this->connection->prepare(
-            self::BASE_SELECT . ' WHERE LOWER(email) = LOWER(:email_login) OR LOWER(nickname) = LOWER(:nickname_login) LIMIT 1',
+            self::AUTH_SELECT . ' WHERE LOWER(email) = LOWER(:email_login) OR LOWER(nickname) = LOWER(:nickname_login) LIMIT 1',
         );
         $statement->bindValue(':email_login', $normalized, PDO::PARAM_STR);
         $statement->bindValue(':nickname_login', $normalized, PDO::PARAM_STR);
@@ -147,7 +158,7 @@ final class UserRepository
                 :bio,
                 :avatar_path
             )
-            RETURNING id, nickname, email, password_hash, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at',
+            RETURNING id, nickname, email, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at',
         );
 
         $bio = $user->getBio();
@@ -175,7 +186,7 @@ final class UserRepository
     public function findFirstByRole(string $role): ?User
     {
         $statement = $this->connection->prepare(
-            self::BASE_SELECT . ' WHERE role = :role ORDER BY id ASC LIMIT 1',
+            self::PUBLIC_SELECT . ' WHERE role = :role ORDER BY id ASC LIMIT 1',
         );
         $statement->bindValue(':role', $role, PDO::PARAM_STR);
         $statement->execute();
@@ -193,7 +204,7 @@ final class UserRepository
     public function findAll(): array
     {
         $statement = $this->connection->query(
-            self::BASE_SELECT . "
+            self::PUBLIC_SELECT . "
             ORDER BY
                 CASE WHEN role = 'moderator' THEN 0 ELSE 1 END ASC,
                 id ASC",
@@ -263,7 +274,7 @@ final class UserRepository
     private function findOneWhere(string $condition, int|string $value, int $paramType): ?User
     {
         $statement = $this->connection->prepare(
-            self::BASE_SELECT . ' WHERE ' . $condition . ' LIMIT 1',
+            self::PUBLIC_SELECT . ' WHERE ' . $condition . ' LIMIT 1',
         );
         $statement->bindValue(':value', $value, $paramType);
         $statement->execute();

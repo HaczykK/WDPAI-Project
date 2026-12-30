@@ -30,6 +30,32 @@ final class AuthService
     ) {
     }
 
+    /**
+     * Wykrywa połączenie HTTPS bezpośrednio lub za reverse proxy (X-Forwarded-Proto).
+     */
+    public static function isHttpsRequest(): bool
+    {
+        $https = $_SERVER['HTTPS'] ?? '';
+        if (is_string($https) && $https !== '' && strtolower($https) !== 'off') {
+            return true;
+        }
+
+        $forwardedProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';
+        if (is_string($forwardedProto) && trim($forwardedProto) !== '') {
+            $firstProto = strtolower(trim(explode(',', $forwardedProto)[0]));
+            if ($firstProto === 'https') {
+                return true;
+            }
+        }
+
+        $forwardedSsl = $_SERVER['HTTP_X_FORWARDED_SSL'] ?? '';
+        if (is_string($forwardedSsl) && strtolower(trim($forwardedSsl)) === 'on') {
+            return true;
+        }
+
+        return (string) ($_SERVER['SERVER_PORT'] ?? '') === '443';
+    }
+
     public function startSession(): void
     {
         if (session_status() === PHP_SESSION_ACTIVE) {
@@ -40,7 +66,7 @@ final class AuthService
             return;
         }
 
-        $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        $isHttps = self::isHttpsRequest();
 
         session_set_cookie_params([
             'lifetime' => 0,
