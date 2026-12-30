@@ -185,17 +185,30 @@ Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leafl
      - `POST /api/locker-room/payment` (`LockerRoomController::apiTogglePayment` + `locker-room.js`) do asynchronicznego rozliczania wplat BLIK przez organizatora lub moderatora,
      - `POST /api/games/{id}/join` (`GameController::apiJoin` + `game-details.js`) do asynchronicznego dolaczania i wypisywania ze skladu/lawki w `/game/{id}`,
    - usprawnienia UX w `/region`: klikniecie pina zostaje na mapie z otwartym popupem i linkiem „Szczegoly / Dolacz” (bez scrollowania strony w dol), rozwijany panel filtrow przy wyszukiwarce (`0 PLN`, wolne miejsca, promien radaru + „Wyczysc filtry”), przelacznik zakladek `MAPA` / `LISTA` i wieksza mapa na telefonie, okrag radaru `L.circle` zgodny z `/settings` oraz zapamietywanie pozycji GPS w `sessionStorage`.
-6. **Bezpieczenstwo, prywatne lobby z haslem, uslugi dodatkowe i porzadki architektoniczne *(kolejny etap)*:**
+6. **Bezpieczenstwo (25/25 Security Bingo), prywatne lobby z haslem, 2FA, Google OAuth, uslugi dodatkowe i porzadki architektoniczne *(kolejny etap)*:**
    - **Prywatne lobby (`visibility = 'private'`) na mapie + haslo/kod dostepu *(ustalone z uzytkownikiem na poczatek Etapu 6)*:**
      - dodanie kolumny `join_code_hash` w tabeli `games` (`docker/db/01-schema.sql` + instrukcja `ALTER TABLE` dla istniejacej bazy), aktualizacja modelu `Game` i `GameRepository`,
      - pole hasla/kodu w `/game-create` po wyborze „Zamkniete lobby” (walidacja JS + backend, zapis wylacznie jako hash `password_hash()`, nigdy plaintext),
      - wyswietlanie zamknietych ustawek na mapie i liscie `/region` z wyraznym oznaczeniem `🔒 PRYWATNE` (aby bylo widac zajete boisko i by znajomi mogli znalezc ustawke na mapie),
      - weryfikacja hasla przez `password_verify()` przy dolaczaniu w `/game/{id}` (zarowno PRG `POST /game/{id}/join`, jak i JSON `POST /api/games/{id}/join`; organizator i moderator omijaja wymog hasla) oraz przycisk „Kopiuj link zaproszenia” na `/game/{id}`,
-   - tokeny CSRF we wszystkich formularzach `POST` oraz zadaniach `fetch()` `POST` (`/api/...`), audyt bezpieczenstwa (Security Bingo) oraz dedykowany wyzwalacz lub widok SQL w `docker/db/01-schema.sql`,
-   - wysylka wiadomosci e-mail przez SMTP / PHPMailer z konfiguracja w `.env` i podgladem w Mailpit (mail powitalny po rejestracji, reset hasla w `/forgot-password`),
-   - bezpieczny upload zdjecia profilowego (walidacja rozmiaru, rzeczywistego MIME i rozszerzenia, unikalna nazwa pliku, zapis w dedykowanym katalogu uploadow, sciezka wzgledna w `users.avatar_path`),
-   - zadanie cykliczne CRON (np. wysylka przypomnien o nadchodzacych ustawkach lub porzadkowanie wygaslych danych z logowaniem wynikow i odpornoscia na ponowienie),
-   - eliminacja powtorzen w szablonach (wspolne komponenty `head` / `footer`) i helperach, dodanie bezpiecznego `.env.example` oraz dopracowanie `docker-compose.yaml` / `Dockerfile` pod powtarzalne uruchomienie na czystym srodowisku (bez wymogu GPU dla `ollama`, z gotowym autoloaderem Composera).
+   - **Pelne Security Bingo (25/25) i wyzwalacz/widok SQL:**
+     - tokeny CSRF we wszystkich formularzach `POST` (w tym `/login`, `/register`, B2/C2) oraz zadaniach `fetch()` `POST` (`/api/...`),
+     - limit prob logowania z blokada czasowa (np. 5 nieudanych prob / 15 min -> HTTP `429`, A4) polaczony z logowaniem nieudanych prob logowania do audytu (login, IP, czas, powod — bez hasel!, E5) w tabeli `login_attempts`,
+     - brak stack trace / surowych bledow na produkcji (E4): globalny `set_exception_handler` w `public/index.php`, przyjazny widok `500` (oraz `500` JSON dla `/api/...`), `display_errors = Off` przy `APP_ENV=production`,
+     - uzupelnienia walidacji i danych: `UserRepository` jako wspoldzielona instancja / singleton w DI (D1), gorne limity dlugosci wejscia (`email`/`login` <= 254, `password` <= 128, D2), walidacja zlozonosci hasla po stronie serwera (min. 8 znakow + mala/wielka litera + cyfra, B4), minimalny zestaw kolumn usera z bazy — niepobieranie `password_hash` w zapytaniach list/ustawek poza logowaniem (C5), sensowne kody HTTP (`400`/`401`/`422`/`429`) rowniez przy bledach formularzy auth (A5), wsparcie `X-Forwarded-Proto` dla flagi cookie `Secure` (D3) oraz wymuszenie HTTPS na `/login` i `/register` przez `APP_FORCE_HTTPS=true` na produkcji (E1),
+     - dedykowany wyzwalacz lub widok SQL w `docker/db/01-schema.sql`,
+   - **Wysylka e-maili (SMTP / PHPMailer + Mailpit) oraz dwustopniowe logowanie (2FA kodem e-mail):**
+     - konfiguracja SMTP w `.env` i podglad w Mailpit (`http://localhost:8025`), mail powitalny po rejestracji oraz dzialajacy reset hasla w `/forgot-password` (jednorazowy token z czasem wygasniecia),
+     - opcjonalne **2FA kodem 6-cyfrowym na e-mail** wlaczone przelacznikiem w `/settings` (kolumna np. `two_factor_enabled` + tabela kodow z hashem kodu, czasem wygasniecia 10 min i limitem prob; po `/login` tymczasowy stan `pending_2fa_user_id` bez pelnego zalogowania, weryfikacja na `/login/verify`, uniewaznienie kodu i `session_regenerate_id(true)`),
+   - **Logowanie przez Google (OAuth 2.0) + usuniecie przycisku Apple:**
+     - usuniecie nieaktywnego przycisku Apple z `login.html.php` i `register.html.php`,
+     - prawdziwy przeplyw Google OAuth 2.0 (`GET /auth/google` z losowym `state` w sesji -> `GET /auth/google/callback`, kolumna `google_id` w `users`, konfiguracja `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` w `.env`, automatyczne logowanie lub rejestracja z domyslnymi ustawieniami i powitalna vlepka `#01`),
+   - **Bezpieczny upload zdjecia profilowego:**
+     - walidacja rozmiaru, rzeczywistego MIME (`finfo`) i rozszerzenia, unikalna nazwa pliku, zapis w dedykowanym katalogu uploadow, sciezka wzgledna w `users.avatar_path` i wyswietlanie avatara w profilu/naglowku,
+   - **Zadanie cykliczne CRON:**
+     - np. wysylka przypomnien o nadchodzacych ustawkach lub porzadkowanie wygaslych tokenow/kodow 2FA/`login_attempts` z logowaniem wynikow i odpornoscia na ponowienie,
+   - **Porzadki architektoniczne i Docker:**
+     - eliminacja powtorzen w szablonach (wspolne komponenty `head` / `footer`) i helperach, dodanie bezpiecznego `.env.example` oraz dopracowanie `docker-compose.yaml` / `Dockerfile` pod powtarzalne uruchomienie na czystym srodowisku (bez wymogu GPU dla `ollama`, z gotowym autoloaderem Composera).
 7. **Tlumaczenia (PL/EN), testy jednostkowe, finalizacja i wdrozenie:**
    - obsluga jezyka polskiego i angielskiego (wydzielony mechanizm/katalog tlumaczen obejmujacy rowniez walidacje i komunikaty bledow),
    - uruchamialne, izolowane testy jednostkowe dla istotnej logiki backendu (przypadki poprawne i bledne) z udokumentowanym poleceniem uruchomienia,
