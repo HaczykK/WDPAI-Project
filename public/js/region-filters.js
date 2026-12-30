@@ -55,25 +55,30 @@
         const missing = typeof spot.slotsMissing === 'number'
             ? spot.slotsMissing
             : Math.max(0, (spot.slotsTotal || 0) - (spot.slotsFilled || 0));
+        const isPrivate = Boolean(spot.isPrivate);
         const alertLabel = missing === 1 ? 'BRAKUJE 1 GRACZA!' : 'SPOT DNIA';
         const searchBlob = (String(spot.title || '') + ' ' + String(spot.address || '') + ' ' + String(spot.description || '')).toLowerCase();
         const facilitySuffix = spot.facilityNote ? ' • ' + escapeHtml(spot.facilityNote) : '';
         const gameId = encodeURIComponent(String(spot.gameId || spot.id || 1));
         const pitchId = encodeURIComponent(String(spot.pitchId || 1));
+        const privateBadge = isPrivate ? '<span class="spot-private-badge">🔒 PRYWATNE</span>' : '';
 
         return (
             '<article' +
-                ' class="region-featured-card"' +
+                ' class="region-featured-card' + (isPrivate ? ' is-private' : '') + '"' +
                 ' data-spot-card' +
                 ' data-spot-id="' + escapeHtml(spot.id) + '"' +
                 ' data-sport="' + escapeHtml(spot.sportKey) + '"' +
                 ' data-search="' + escapeHtml(searchBlob) + '"' +
             '>' +
                 '<header class="featured-top-row">' +
-                    '<span class="featured-alert-pill">' +
-                        '<span class="featured-dot" aria-hidden="true">●</span>' +
-                        '<span>' + alertLabel + '</span>' +
-                    '</span>' +
+                    '<div class="featured-badges-group">' +
+                        '<span class="featured-alert-pill">' +
+                            '<span class="featured-dot" aria-hidden="true">●</span>' +
+                            '<span>' + alertLabel + '</span>' +
+                        '</span>' +
+                        privateBadge +
+                    '</div>' +
                     '<span class="featured-distance">' +
                         '<span aria-hidden="true">🏃</span>' +
                         '<span>' + escapeHtml(spot.distanceLabel || '') + '</span>' +
@@ -102,8 +107,8 @@
                 '</div>' +
                 '<div class="featured-actions-row">' +
                     '<a href="/game/' + gameId + '" class="region-join-btn">' +
-                        '<span aria-hidden="true">' + escapeHtml(spot.sportIcon || '⚽') + '</span>' +
-                        '<span>DOŁĄCZ DO GRY</span>' +
+                        '<span aria-hidden="true">' + (isPrivate ? '🔒' : escapeHtml(spot.sportIcon || '⚽')) + '</span>' +
+                        '<span>' + (isPrivate ? 'WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY') + '</span>' +
                     '</a>' +
                     '<a href="/game-create?pitch=' + pitchId + '" class="region-create-pitch-link" title="Utwórz nową ustawkę na tym obiekcie">' +
                         '+ NOWA TUTAJ' +
@@ -117,13 +122,15 @@
         const missing = typeof spot.slotsMissing === 'number'
             ? spot.slotsMissing
             : Math.max(0, (spot.slotsTotal || 0) - (spot.slotsFilled || 0));
+        const isPrivate = Boolean(spot.isPrivate);
         const tone = escapeHtml(spot.badgeTone || 'neutral');
         const searchBlob = (String(spot.title || '') + ' ' + String(spot.address || '') + ' ' + String(spot.description || '')).toLowerCase();
         const gameId = encodeURIComponent(String(spot.gameId || spot.id || 1));
+        const privateBadge = isPrivate ? '<span class="spot-private-badge">🔒 PRYWATNE</span>' : '';
 
         return (
             '<li' +
-                ' class="region-spot-card"' +
+                ' class="region-spot-card' + (isPrivate ? ' is-private' : '') + '"' +
                 ' data-spot-card' +
                 ' data-spot-id="' + escapeHtml(spot.id) + '"' +
                 ' data-sport="' + escapeHtml(spot.sportKey) + '"' +
@@ -138,9 +145,12 @@
                             '<h4 class="spot-title">' + escapeHtml(spot.title) + '</h4>' +
                             '<span class="spot-distance-pill">' + escapeHtml(spot.distanceLabel || '') + '</span>' +
                         '</div>' +
-                        '<span class="spot-category-pill tone-' + tone + '">' +
-                            escapeHtml(String(spot.sportLabel || '').toUpperCase()) +
-                        '</span>' +
+                        '<div class="spot-pills-row">' +
+                            '<span class="spot-category-pill tone-' + tone + '">' +
+                                escapeHtml(String(spot.sportLabel || '').toUpperCase()) +
+                            '</span>' +
+                            privateBadge +
+                        '</div>' +
                     '</div>' +
                 '</div>' +
                 '<p class="spot-desc">' + escapeHtml(spot.description || '') + '</p>' +
@@ -149,7 +159,7 @@
                         '<span>👥 ' + escapeHtml(spot.slotsFilled) + '/' + escapeHtml(spot.slotsTotal) + ' graczy <strong class="spot-open-count">(' + escapeHtml(missing) + ' wolne)</strong></span>' +
                         '<span>💰 Zrzutka: ' + escapeHtml(spot.costLabel || '0 PLN') + '</span>' +
                     '</div>' +
-                    '<a href="/game/' + gameId + '" class="region-spot-join-btn">DOŁĄCZ DO GRY</a>' +
+                    '<a href="/game/' + gameId + '" class="region-spot-join-btn">' + (isPrivate ? '🔒 WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY') + '</a>' +
                 '</footer>' +
             '</li>'
         );

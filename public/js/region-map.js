@@ -23,9 +23,12 @@
         const label = escapeHtml(spot.shortPinLabel || spot.title || 'Spot');
         const slots = escapeHtml((spot.slotsFilled ?? 0) + '/' + (spot.slotsTotal ?? 0));
         const tone = escapeHtml(spot.badgeTone || 'neutral');
+        const isPrivate = Boolean(spot.isPrivate);
+        const lockPrefix = isPrivate ? '<span class="map-pin-lock" aria-hidden="true">🔒</span>' : '';
 
         return (
-            '<div class="map-spot-pin tone-' + tone + '">' +
+            '<div class="map-spot-pin tone-' + tone + (isPrivate ? ' is-private' : '') + '">' +
+                lockPrefix +
                 '<span class="map-pin-name">' + label + '</span>' +
                 '<span class="map-pin-slots">' + slots + '</span>' +
             '</div>'
@@ -39,13 +42,19 @@
         const cost = escapeHtml(spot.costLabel || '0 PLN');
         const distance = spot.distanceLabel ? ' • 📍 ' + escapeHtml(spot.distanceLabel) : '';
         const gameUrl = '/game/' + encodeURIComponent(String(spot.gameId || spot.id || 1));
+        const isPrivate = Boolean(spot.isPrivate);
+        const privateBadge = isPrivate
+            ? '<span class="popup-private-badge">🔒 PRYWATNE LOBBY</span>'
+            : '';
+        const linkLabel = isPrivate ? 'Wejdź na hasło →' : 'Szczegóły / Dołącz →';
 
         return (
             '<div class="map-spot-popup">' +
+                privateBadge +
                 '<strong class="popup-title">' + title + '</strong>' +
                 '<p class="popup-meta">🕒 ' + time + ' • 👥 ' + slots + distance + '</p>' +
                 '<p class="popup-meta">💰 ' + cost + '</p>' +
-                '<a href="' + gameUrl + '" class="popup-link">Szczegóły / Dołącz →</a>' +
+                '<a href="' + gameUrl + '" class="popup-link">' + linkLabel + '</a>' +
             '</div>'
         );
     }

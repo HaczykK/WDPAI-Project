@@ -190,6 +190,7 @@ final class RegionController extends AppController
             limit: null,
             onlyFree: $filters['onlyFree'],
             onlyAvailable: $filters['onlyAvailable'],
+            includePrivate: true,
         );
 
         $baseSpots = array_map(
@@ -264,7 +265,13 @@ final class RegionController extends AppController
     private function pickFeaturedSpot(array $spots): ?array
     {
         foreach ($spots as $spot) {
-            if (!empty($spot['isFeatured'])) {
+            if (!empty($spot['isFeatured']) && empty($spot['isPrivate'])) {
+                return $spot;
+            }
+        }
+
+        foreach ($spots as $spot) {
+            if (empty($spot['isPrivate'])) {
                 return $spot;
             }
         }
@@ -327,6 +334,8 @@ final class RegionController extends AppController
             'gameId' => (int) $game->getId(),
             'pitchId' => (int) $pitch->getId(),
             'isFeatured' => $game->isFeatured(),
+            'visibility' => $game->getVisibility(),
+            'isPrivate' => $game->isPrivate(),
             'sportKey' => $sportKey,
             'sportLabel' => $game->getSportLabel(),
             'sportIcon' => $this->sportIconFor($sportKey),
