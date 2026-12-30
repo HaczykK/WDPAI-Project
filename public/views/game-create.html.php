@@ -166,7 +166,7 @@
                                     name="visibility"
                                     value="private"
                                     class="option-radio-input"
-                                    data-visibility-label="PRYWATNA"
+                                    data-visibility-label="🔒 PRYWATNA (NA HASŁO)"
                                     <?= $visibility === 'private' ? 'checked' : '' ?>
                                 >
                                 <span class="option-card-surface">
@@ -175,9 +175,49 @@
                                         <span class="option-badge">ZAPROSZENIE</span>
                                     </span>
                                     <strong class="option-title">ZAMKNIĘTE LOBBY DLA EKIPY</strong>
-                                    <span class="option-desc">Tylko dla zaufanych graczy. Mecz niewidoczny w ogólnym feedzie, wejście z linku.</span>
+                                    <span class="option-desc">Widoczne na mapie jako prywatne (zajęte boisko), ale dołączenie wymaga hasła od organizatora.</span>
                                 </span>
                             </label>
+                        </div>
+
+                        <div
+                            id="create-join-code-box"
+                            class="create-private-code-box"
+                            <?= $visibility === 'private' ? '' : 'hidden' ?>
+                        >
+                            <div class="create-private-code-header">
+                                <label for="create-join-code" class="create-field-label">HASŁO / KOD DOSTĘPU DO LOBBY</label>
+                                <span class="create-private-code-pill">🔒 WYMAGANE DLA PRYWATNEJ</span>
+                            </div>
+                            <div class="create-input-with-icon create-code-input-wrap">
+                                <span class="create-input-icon" aria-hidden="true">🔑</span>
+                                <input
+                                    type="password"
+                                    id="create-join-code"
+                                    name="join_code"
+                                    class="create-input-inner"
+                                    minlength="4"
+                                    maxlength="32"
+                                    autocomplete="new-password"
+                                    placeholder="np. EKIPA2026 (4–32 znaki)"
+                                    <?= $visibility === 'private' ? 'required' : '' ?>
+                                    aria-describedby="create-join-code-hint create-join-code-error"
+                                >
+                                <button
+                                    type="button"
+                                    class="create-code-toggle-btn"
+                                    data-toggle-join-code
+                                    aria-label="Pokaż lub ukryj hasło do lobby"
+                                    aria-pressed="false"
+                                    title="Pokaż / ukryj hasło"
+                                >
+                                    <span aria-hidden="true">👁</span>
+                                </button>
+                            </div>
+                            <p id="create-join-code-hint" class="create-private-code-hint">
+                                Hasło zapisujemy wyłącznie w postaci bezpiecznego hasha. Podaj je znajomym razem z linkiem do ustawki.
+                            </p>
+                            <p id="create-join-code-error" class="field-error" role="alert" hidden></p>
                         </div>
                     </section>
 
@@ -459,7 +499,7 @@
                             </div>
                             <div class="summary-item summary-status-row">
                                 <dt>STATUS SZATNI</dt>
-                                <dd class="is-public" id="summary-visibility"><?= $visibility === 'public' ? 'PUBLICZNA' : 'PRYWATNA' ?></dd>
+                                <dd class="<?= $visibility === 'public' ? 'is-public' : 'is-private' ?>" id="summary-visibility"><?= $visibility === 'public' ? 'PUBLICZNA' : '🔒 PRYWATNA (NA HASŁO)' ?></dd>
                             </div>
                         </dl>
 

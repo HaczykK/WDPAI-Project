@@ -53,6 +53,9 @@
         const clientAlertMessage = clientAlert ? clientAlert.querySelector('.alert-message') : null;
 
         const titleInput = document.getElementById('create-title');
+        const joinCodeBox = document.getElementById('create-join-code-box');
+        const joinCodeInput = document.getElementById('create-join-code');
+        const joinCodeToggleBtn = document.querySelector('[data-toggle-join-code]');
         const locationInput = document.getElementById('create-location');
         const dateInput = document.getElementById('create-date');
         const timeInput = document.getElementById('create-time');
@@ -75,6 +78,7 @@
         const summaryVisibilityEl = document.getElementById('summary-visibility');
 
         const errors = {
+            joinCode: document.getElementById('create-join-code-error'),
             title: document.getElementById('create-title-error'),
             location: document.getElementById('create-location-error'),
             date: document.getElementById('create-date-error'),
@@ -86,6 +90,7 @@
         };
 
         const touched = {
+            joinCode: false,
             title: false,
             location: false,
             date: false,
@@ -95,6 +100,11 @@
             cost: false,
         };
         let hasSubmitted = false;
+
+        function isPrivateVisibilitySelected() {
+            const checked = document.querySelector('input[name="visibility"]:checked');
+            return Boolean(checked && checked.value === 'private');
+        }
 
         function setFieldState(input, visualTarget, errorEl, message, shouldShowValid) {
             const isInvalid = message !== '';
@@ -130,6 +140,30 @@
                 clientAlertMessage.textContent = '';
                 clientAlert.hidden = true;
             }
+        }
+
+        function validateJoinCode(forceDisplay) {
+            if (!joinCodeInput) {
+                return true;
+            }
+
+            const wrapper = joinCodeInput.closest('.create-input-with-icon') || joinCodeInput;
+
+            if (!isPrivateVisibilitySelected()) {
+                setFieldState(joinCodeInput, wrapper, errors.joinCode, '', false);
+                return true;
+            }
+
+            const value = joinCodeInput.value.trim();
+            const message = value.length < 4 || value.length > 32
+                ? 'Podaj hasło lub kod dostępu dla zamkniętego lobby (od 4 do 32 znaków).'
+                : '';
+
+            if (forceDisplay || touched.joinCode || hasSubmitted) {
+                setFieldState(joinCodeInput, wrapper, errors.joinCode, message, value.length >= 4);
+            }
+
+            return message === '';
         }
 
         function validateTitle(forceDisplay) {
@@ -288,6 +322,7 @@
             }
 
             if (
+                validateJoinCode(false) &&
                 validateTitle(false) &&
                 validateLocation(false) &&
                 validateDateTime(false) &&
@@ -357,14 +392,30 @@
         }
 
         function updateVisibilitySummary() {
-            if (!summaryVisibilityEl) {
-                return;
+            const isPrivate = isPrivateVisibilitySelected();
+
+            if (joinCodeBox) {
+                joinCodeBox.hidden = !isPrivate;
             }
 
-            const checked = document.querySelector('input[name="visibility"]:checked');
-            if (checked) {
-                summaryVisibilityEl.textContent = checked.getAttribute('data-visibility-label') || 'PUBLICZNA';
+            if (joinCodeInput) {
+                joinCodeInput.required = isPrivate;
+                if (!isPrivate) {
+                    touched.joinCode = false;
+                    validateJoinCode(true);
+                }
             }
+
+            if (summaryVisibilityEl) {
+                const checked = document.querySelector('input[name="visibility"]:checked');
+                if (checked) {
+                    summaryVisibilityEl.textContent = checked.getAttribute('data-visibility-label') || 'PUBLICZNA';
+                }
+                summaryVisibilityEl.classList.toggle('is-private', isPrivate);
+                summaryVisibilityEl.classList.toggle('is-public', !isPrivate);
+            }
+
+            refreshAlertIfResolved();
         }
 
         stepperButtons.forEach(function (button) {
@@ -385,6 +436,27 @@
                 refreshAlertIfResolved();
             });
         });
+
+        if (joinCodeToggleBtn && joinCodeInput) {
+            joinCodeToggleBtn.addEventListener('click', function () {
+                const isHidden = joinCodeInput.type === 'password';
+                joinCodeInput.type = isHidden ? 'text' : 'password';
+                joinCodeToggleBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+            });
+        }
+
+        if (joinCodeInput) {
+            joinCodeInput.addEventListener('blur', function () {
+                touched.joinCode = true;
+                validateJoinCode(true);
+            });
+            joinCodeInput.addEventListener('input', function () {
+                if (touched.joinCode || hasSubmitted) {
+                    validateJoinCode(true);
+                    refreshAlertIfResolved();
+                }
+            });
+        }
 
         if (titleInput) {
             titleInput.addEventListener('blur', function () {
@@ -488,6 +560,7 @@
         if (form) {
             form.addEventListener('submit', function (event) {
                 hasSubmitted = true;
+                touched.joinCode = isPrivateVisibilitySelected();
                 touched.title = true;
                 touched.location = true;
                 touched.date = true;
@@ -497,6 +570,7 @@
                 touched.cost = true;
 
                 const checks = [
+                    { valid: validateJoinCode(true), element: joinCodeInput },
                     { valid: validateTitle(true), element: titleInput },
                     { valid: validateLocation(true), element: locationInput },
                     { valid: validateDateTime(true), element: dateInput && dateInput.value.trim() === '' ? dateInput : (timeInput && timeInput.value.trim() === '' ? timeInput : dateInput) },

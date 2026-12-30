@@ -91,28 +91,47 @@ final class PitchRepository
     }
 
     /**
-     * Wyszukuje istniejący obiekt pasujący do adresu lub nazwy i dyscypliny.
+     * Wyszukuje istniejący obiekt pasujący do adresu lub nazwy, dyscypliny
+     * oraz (opcjonalnie) zbliżonych współrzędnych GPS.
      */
-    public function findMatching(string $locationText, string $sportKey): ?Pitch
-    {
+    public function findMatching(
+        string $locationText,
+        string $sportKey,
+        ?float $lat = null,
+        ?float $lng = null,
+    ): ?Pitch {
         $normalized = trim($locationText);
         if ($normalized === '') {
             return null;
         }
 
-        $statement = $this->connection->prepare(
-            self::BASE_SELECT . "
+        $sql = self::BASE_SELECT . "
             WHERE sport_key = :sport_key
               AND (
                   LOWER(street_address) = LOWER(:location)
                   OR LOWER(name) = LOWER(:location)
                   OR LOWER(street_address || ', ' || city) = LOWER(:location)
-              )
+              )";
+
+        if ($lat !== null && $lng !== null) {
+            $sql .= '
+              AND ABS(lat - :lat) <= 0.0015
+              AND ABS(lng - :lng) <= 0.0020';
+        }
+
+        $sql .= '
             ORDER BY id ASC
-            LIMIT 1",
-        );
+            LIMIT 1';
+
+        $statement = $this->connection->prepare($sql);
         $statement->bindValue(':sport_key', $sportKey, PDO::PARAM_STR);
         $statement->bindValue(':location', $normalized, PDO::PARAM_STR);
+
+        if ($lat !== null && $lng !== null) {
+            $statement->bindValue(':lat', $lat);
+            $statement->bindValue(':lng', $lng);
+        }
+
         $statement->execute();
 
         $row = $statement->fetch();

@@ -6470,6 +6470,80 @@ html[data-theme="dark"] .region-map-canvas .leaflet-tile-pane {
     outline-offset: 2px;
 }
 
+.create-private-code-box {
+    margin-top: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--border-radius);
+    background-color: var(--color-surface-card);
+    border: 1px dashed rgba(255, 42, 95, 0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.create-private-code-box[hidden] {
+    display: none;
+}
+
+.create-private-code-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.create-private-code-pill {
+    font-size: 0.58rem;
+    font-weight: 900;
+    letter-spacing: 0.45px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background-color: rgba(255, 42, 95, 0.14);
+    border: 1px solid rgba(255, 42, 95, 0.4);
+    color: var(--color-primary);
+}
+
+.create-code-input-wrap {
+    padding-right: 6px;
+}
+
+.create-code-toggle-btn {
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: var(--border-radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.create-code-toggle-btn:hover {
+    color: var(--color-text);
+    background-color: var(--color-surface);
+}
+
+.create-code-toggle-btn:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.create-private-code-hint {
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.4;
+    color: var(--color-text-muted);
+}
+
+.summary-status-row dd.is-private {
+    color: var(--color-primary);
+}
+
 /* KROK 02: Siatka 6 dyscyplin sportowych */
 .create-sports-grid {
     display: grid;

@@ -72,8 +72,11 @@ final class GameController extends AppController
         $rawLat = (string) ($_POST['latitude'] ?? '');
         $rawLng = (string) ($_POST['longitude'] ?? '');
 
+        $joinCode = trim((string) ($_POST['join_code'] ?? ''));
+
         $formData = [
             'visibility' => trim((string) ($_POST['visibility'] ?? '')),
+            'join_code' => $joinCode,
             'sport' => trim((string) ($_POST['sport'] ?? '')),
             'title' => trim((string) ($_POST['title'] ?? '')),
             'location' => trim((string) ($_POST['location'] ?? '')),
@@ -88,6 +91,7 @@ final class GameController extends AppController
         ];
 
         $errorMessage = $this->validateGameCreate($formData);
+        unset($formData['join_code']);
 
         if ($errorMessage !== null) {
             if ($formData['players_limit'] < 2 || $formData['players_limit'] > 40) {
@@ -121,14 +125,24 @@ final class GameController extends AppController
             ? $formData['title']
             : Game::sportLabelFor($formData['sport']) . ' // ' . mb_substr($formData['location'], 0, 70);
 
+        $joinCodeHash = $formData['visibility'] === Game::VISIBILITY_PRIVATE
+            ? password_hash($joinCode, PASSWORD_DEFAULT)
+            : null;
+
         $createdGame = $this->gameRepository->runInTransaction(function () use (
             $formData,
             $organizerId,
             $settings,
             $startsAtIso,
             $title,
+            $joinCodeHash,
         ): Game {
-            $pitch = $this->pitchRepository->findMatching($formData['location'], $formData['sport']);
+            $pitch = $this->pitchRepository->findMatching(
+                $formData['location'],
+                $formData['sport'],
+                (float) $formData['latitude'],
+                (float) $formData['longitude'],
+            );
 
             if ($pitch === null) {
                 $shortBase = trim(explode(',', $formData['location'])[0] ?? $formData['location']);
@@ -163,6 +177,7 @@ final class GameController extends AppController
                 totalCost: (int) $formData['total_cost'],
                 visibility: $formData['visibility'],
                 description: $formData['description'] !== '' ? $formData['description'] : null,
+                joinCodeHash: $joinCodeHash,
             ));
 
             $this->gameParticipantRepository->addOrUpdateParticipant(
@@ -207,6 +222,13 @@ final class GameController extends AppController
     {
         if (!in_array($data['visibility'], ['public', 'private'], true)) {
             return 'Wybierz poprawny tryb dostępności szatni.';
+        }
+
+        if ($data['visibility'] === Game::VISIBILITY_PRIVATE) {
+            $joinCodeLen = mb_strlen((string) ($data['join_code'] ?? ''));
+            if ($joinCodeLen < 4 || $joinCodeLen > 32) {
+                return 'Podaj hasło lub kod dostępu dla zamkniętego lobby (od 4 do 32 znaków).';
+            }
         }
 
         $allowedSports = array_column($this->getCreateSports(), 'key');
