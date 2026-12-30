@@ -281,6 +281,7 @@ INSERT INTO games (
     players_limit,
     total_cost,
     visibility,
+    join_code_hash,
     description,
     equipment,
     reservation_code,
@@ -298,6 +299,7 @@ SELECT
     v.players_limit,
     v.total_cost,
     v.visibility,
+    v.join_code_hash,
     v.description,
     v.equipment,
     v.reservation_code,
@@ -316,6 +318,7 @@ FROM (
             12,
             0,
             'public',
+            NULL,
             'Szukamy 2 graczy do szybkiej gry 6v6 na Orliku. Poziom rekreacyjny, tempo równe, gramy na dwie bramki.',
             'Mamy piłkę meczową i 6 znaczników. Zabierz korki na sztuczną trawę lub turfy.',
             'REZERWACJA ORLIK #51204 POTWIERDZONA',
@@ -333,6 +336,7 @@ FROM (
             6,
             0,
             'public',
+            NULL,
             'Brakuje jednej osoby do pełnych dwóch trójek na boisku B w Parku Jordana. Gramy do 15 punktów, wygrany zostaje na placu.',
             'Piłka Spalding 3x3 na miejscu. Przydadzą się dwie koszulki (jasna i ciemna).',
             NULL,
@@ -350,6 +354,7 @@ FROM (
             12,
             180,
             'public',
+            NULL,
             'Spokojna gierka 6 na 6 na pełnowymiarowym parkiecie. Zrzutka 15 PLN od osoby na wynajem hali.',
             'Wymagane halówki z jasną podeszwą (non-marking). Siatka i piłki Mikasa zapewnione na hali.',
             'REZERWACJA HALA #488291 POTWIERDZONA',
@@ -367,6 +372,7 @@ FROM (
             7,
             70,
             'public',
+            NULL,
             'Ciepła miejscówka, wolne krzesła przy dużym stole. Zrzutka na rezerwację stołu i dzbanki herbaty.',
             'Mam podstawkę Catan + dodatek Żeglarze oraz Tajniaków.',
             'STOLIK #14 REZERWACJA',
@@ -384,11 +390,30 @@ FROM (
             16,
             0,
             'public',
+            NULL,
             'Spokojne 2 kółka wokół Błoń tempem konwersacyjnym (ok. 5:30/km). Zbiórka przy Cichym Kąciku.',
             'Zabierz czołówkę lub opaskę odblaskową.',
             NULL,
             NULL,
             NULL,
+            FALSE
+        ),
+        (
+            'Kamil_10',
+            'Świetlica Krowodrza',
+            'Ping-pong dla ekipy // Świetlica Krowodrza',
+            'pingpong',
+            (CURRENT_DATE + 2 + TIME '20:00') AT TIME ZONE 'Europe/Warsaw',
+            90,
+            6,
+            60,
+            'private',
+            crypt('KROWODRZA26', gen_salt('bf', 10)),
+            'Zamknięta gierka deblowa dla znajomych z bloku. Mamy dwa stoły na wyłączność — wejście na hasło od organizatora.',
+            'Rakietki zapasowe i piłeczki 3-gwiazdkowe są na miejscu.',
+            'SALA PING-PONG #02',
+            'Wejście do lobby wyłącznie z hasłem od organizatora.',
+            'Zrzutka 10 PLN za salę rozliczana BLIK-iem przed startem.',
             FALSE
         )
 ) AS v (
@@ -401,6 +426,7 @@ FROM (
     players_limit,
     total_cost,
     visibility,
+    join_code_hash,
     description,
     equipment,
     reservation_code,
@@ -467,7 +493,11 @@ FROM (
         ('Wieczorne bieganie // Pętla Błonia', 'Tomek_Wariat', 'squad', TRUE, 'Prowadzi tempo'),
         ('Wieczorne bieganie // Pętla Błonia', 'Kamil_10', 'squad', TRUE, 'Potwierdzony'),
         ('Wieczorne bieganie // Pętla Błonia', 'Ola_Siatka', 'squad', TRUE, 'Potwierdzony'),
-        ('Wieczorne bieganie // Pętla Błonia', 'Piotrek_Turbo', 'squad', TRUE, 'Potwierdzony')
+        ('Wieczorne bieganie // Pętla Błonia', 'Piotrek_Turbo', 'squad', TRUE, 'Potwierdzony'),
+
+        -- Świetlica Krowodrza — prywatne lobby (2/6)
+        ('Ping-pong dla ekipy // Świetlica Krowodrza', 'Kamil_10', 'squad', TRUE, 'Organizator • Ma zapasowe rakietki'),
+        ('Ping-pong dla ekipy // Świetlica Krowodrza', 'Seba_Kapitan', 'squad', TRUE, 'BLIK opłacony')
 ) AS v (game_title, nickname, status, is_paid, note)
 JOIN games g ON g.title = v.game_title
 JOIN users u ON u.nickname = v.nickname

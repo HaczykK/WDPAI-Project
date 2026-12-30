@@ -16,7 +16,7 @@ final class GameRepository
 {
     private const GAME_COLUMNS = '
         g.id, g.organizer_id, g.pitch_id, g.title, g.sport_key, g.starts_at,
-        g.duration_minutes, g.players_limit, g.total_cost, g.visibility,
+        g.duration_minutes, g.players_limit, g.total_cost, g.visibility, g.join_code_hash,
         g.description, g.equipment, g.reservation_code, g.alert_banner,
         g.organizer_note, g.is_featured, g.created_at, g.updated_at
     ';
@@ -24,7 +24,7 @@ final class GameRepository
     private const ENRICHED_SELECT = '
         SELECT
             g.id, g.organizer_id, g.pitch_id, g.title, g.sport_key, g.starts_at,
-            g.duration_minutes, g.players_limit, g.total_cost, g.visibility,
+            g.duration_minutes, g.players_limit, g.total_cost, g.visibility, g.join_code_hash,
             g.description, g.equipment, g.reservation_code, g.alert_banner,
             g.organizer_note, g.is_featured, g.created_at, g.updated_at,
             p.id AS pitch_row_id, p.name AS pitch_name, p.short_label AS pitch_short_label,
@@ -130,8 +130,8 @@ final class GameRepository
     }
 
     /**
-     * Pobiera publiczne ustawki z opcjonalnym filtrowaniem po dyscyplinie, frazie,
-     * zerowym koszcie oraz dostępności wolnych miejsc w składzie.
+     * Pobiera nadchodzące ustawki (domyślnie tylko publiczne, opcjonalnie także prywatne lobby)
+     * z filtrowaniem po dyscyplinie, frazie, zerowym koszcie oraz dostępności wolnych miejsc.
      *
      * @return list<array{
      *     game: Game,
@@ -148,11 +148,15 @@ final class GameRepository
         ?int $limit = null,
         bool $onlyFree = false,
         bool $onlyAvailable = false,
+        bool $includePrivate = false,
     ): array {
         $conditions = [
-            "g.visibility = 'public'",
             "(g.starts_at + (g.duration_minutes * INTERVAL '1 minute')) >= CURRENT_TIMESTAMP",
         ];
+
+        if (!$includePrivate) {
+            $conditions[] = "g.visibility = 'public'";
+        }
         $params = [];
 
         if ($sportKey !== null && $sportKey !== '' && $sportKey !== 'all') {
@@ -296,6 +300,7 @@ final class GameRepository
                 players_limit,
                 total_cost,
                 visibility,
+                join_code_hash,
                 description,
                 equipment,
                 reservation_code,
@@ -312,6 +317,7 @@ final class GameRepository
                 :players_limit,
                 :total_cost,
                 :visibility,
+                :join_code_hash,
                 :description,
                 :equipment,
                 :reservation_code,
@@ -320,7 +326,7 @@ final class GameRepository
                 :is_featured
             )
             RETURNING id, organizer_id, pitch_id, title, sport_key, starts_at,
-                      duration_minutes, players_limit, total_cost, visibility,
+                      duration_minutes, players_limit, total_cost, visibility, join_code_hash,
                       description, equipment, reservation_code, alert_banner,
                       organizer_note, is_featured, created_at, updated_at',
         );
@@ -334,6 +340,7 @@ final class GameRepository
         $statement->bindValue(':players_limit', $game->getPlayersLimit(), PDO::PARAM_INT);
         $statement->bindValue(':total_cost', $game->getTotalCost(), PDO::PARAM_INT);
         $statement->bindValue(':visibility', $game->getVisibility(), PDO::PARAM_STR);
+        $this->bindNullableString($statement, ':join_code_hash', $game->getJoinCodeHash());
         $this->bindNullableString($statement, ':description', $game->getDescription());
         $this->bindNullableString($statement, ':equipment', $game->getEquipment());
         $this->bindNullableString($statement, ':reservation_code', $game->getReservationCode());

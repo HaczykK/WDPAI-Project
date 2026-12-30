@@ -43,6 +43,7 @@ final class Game
         private bool $isFeatured = false,
         private ?string $createdAt = null,
         private ?string $updatedAt = null,
+        private ?string $joinCodeHash = null,
     ) {
     }
 
@@ -72,6 +73,7 @@ final class Game
             isFeatured: self::toBool($row['is_featured'] ?? false),
             createdAt: self::nullableString($row['created_at'] ?? null),
             updatedAt: self::nullableString($row['updated_at'] ?? null),
+            joinCodeHash: self::nullableString($row['join_code_hash'] ?? null),
         );
     }
 
@@ -156,6 +158,21 @@ final class Game
     public function getVisibility(): string
     {
         return $this->visibility;
+    }
+
+    public function isPrivate(): bool
+    {
+        return $this->visibility === self::VISIBILITY_PRIVATE;
+    }
+
+    public function getJoinCodeHash(): ?string
+    {
+        return $this->joinCodeHash;
+    }
+
+    public function requiresJoinCode(): bool
+    {
+        return $this->isPrivate() && $this->joinCodeHash !== null && $this->joinCodeHash !== '';
     }
 
     public function getDescription(): ?string

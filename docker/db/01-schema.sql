@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS games (
     players_limit SMALLINT NOT NULL,
     total_cost INTEGER NOT NULL DEFAULT 0,
     visibility VARCHAR(20) NOT NULL DEFAULT 'public',
+    join_code_hash VARCHAR(255) NULL,
     description TEXT NULL,
     equipment TEXT NULL,
     reservation_code VARCHAR(80) NULL,
