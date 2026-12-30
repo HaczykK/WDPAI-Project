@@ -160,3 +160,69 @@ CREATE INDEX IF NOT EXISTS login_attempts_ip_attempted_idx
     ON login_attempts (ip_address, attempted_at DESC);
 CREATE INDEX IF NOT EXISTS login_attempts_login_attempted_idx
     ON login_attempts (LOWER(login_identifier), attempted_at DESC);
+
+-- Funkcja wyzwalacza automatycznie aktualizująca updated_at przy każdej modyfikacji rekordu
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at := CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_users_set_updated_at ON users;
+CREATE TRIGGER trg_users_set_updated_at
+    BEFORE UPDATE ON users
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_user_settings_set_updated_at ON user_settings;
+CREATE TRIGGER trg_user_settings_set_updated_at
+    BEFORE UPDATE ON user_settings
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_games_set_updated_at ON games;
+CREATE TRIGGER trg_games_set_updated_at
+    BEFORE UPDATE ON games
+    FOR EACH ROW
+    EXECUTE FUNCTION set_updated_at();
+
+-- Widok SQL podsumowujący nadchodzące ustawki z liczbą wolnych miejsc i wyliczoną zrzutką na osobę
+CREATE OR REPLACE VIEW v_upcoming_games_summary AS
+SELECT
+    g.id AS game_id,
+    g.title,
+    g.sport_key,
+    g.visibility,
+    (g.join_code_hash IS NOT NULL) AS requires_join_code,
+    g.starts_at,
+    g.duration_minutes,
+    g.players_limit,
+    g.total_cost,
+    CASE
+        WHEN g.total_cost > 0 AND g.players_limit > 0
+            THEN CEIL(g.total_cost::NUMERIC / g.players_limit)::INTEGER
+        ELSE 0
+    END AS cost_per_person,
+    p.id AS pitch_id,
+    p.name AS pitch_name,
+    p.district AS pitch_district,
+    p.street_address AS pitch_address,
+    p.lat,
+    p.lng,
+    u.id AS organizer_id,
+    u.nickname AS organizer_nickname,
+    COALESCE(COUNT(gp.id) FILTER (WHERE gp.status = 'squad'), 0)::INTEGER AS squad_count,
+    COALESCE(COUNT(gp.id) FILTER (WHERE gp.status = 'bench'), 0)::INTEGER AS bench_count,
+    GREATEST(
+        0,
+        g.players_limit - COALESCE(COUNT(gp.id) FILTER (WHERE gp.status = 'squad'), 0)
+    )::INTEGER AS open_slots
+FROM games g
+INNER JOIN pitches p ON p.id = g.pitch_id
+INNER JOIN users u ON u.id = g.organizer_id
+LEFT JOIN game_participants gp ON gp.game_id = g.id
+WHERE (g.starts_at + (g.duration_minutes * INTERVAL '1 minute')) >= CURRENT_TIMESTAMP
+GROUP BY g.id, p.id, u.id
+ORDER BY g.starts_at ASC, g.id ASC;
