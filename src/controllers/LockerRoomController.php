@@ -86,7 +86,7 @@ final class LockerRoomController extends AppController
         $userGames = array_map(
             fn (array $row): array => [
                 'id' => (int) $row['game']->getId(),
-                'shortLabel' => $this->formatShortTabLabel($row['game'], $row['pitch']),
+                'shortLabel' => $this->formatShortTabLabel($row['game']),
             ],
             $gameRows,
         );
@@ -390,7 +390,7 @@ final class LockerRoomController extends AppController
             'alertBanner' => $game->getAlertBanner(),
             'reservationCode' => $game->getReservationCode() ?? ('USTAWKA #' . $gameId),
             'title' => $timePrefix . mb_strtoupper($game->getTitle()),
-            'shortLabel' => $this->formatShortTabLabel($game, $pitch),
+            'shortLabel' => $this->formatShortTabLabel($game),
             'location' => $pitch->getName() . ' (' . $pitch->getFullAddress() . ')',
             'costPerPerson' => $summary['costPerPerson'],
             'targetAmount' => $summary['targetAmount'],
@@ -417,12 +417,18 @@ final class LockerRoomController extends AppController
         ];
     }
 
-    private function formatShortTabLabel(Game $game, Pitch $pitch): string
+    private function formatShortTabLabel(Game $game): string
     {
         $startsAt = $game->getStartsAtDateTime();
         $when = $startsAt !== null ? $startsAt->format('d.m H:i') : 'Wkrótce';
+        $title = trim($game->getTitle());
+        if (mb_strlen($title) > 36) {
+            $title = rtrim(mb_substr($title, 0, 35)) . '…';
+        }
 
-        return $when . ' • ' . $pitch->getShortLabel();
+        $prefix = $game->isPrivate() ? '🔒 ' : '';
+
+        return $when . ' • ' . $prefix . $title;
     }
 
     /**
