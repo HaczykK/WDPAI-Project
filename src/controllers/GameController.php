@@ -29,6 +29,8 @@ final class GameController extends AppController
         'already_joined' => 'Jesteś już zapisany na tę ustawkę.',
         'not_joined' => 'Nie jesteś jeszcze zapisany na tę ustawkę.',
         'invalid_action' => 'Nieznana akcja formularza.',
+        'join_code_required' => 'Ta ustawka jest prywatna — podaj hasło dostępu od organizatora.',
+        'invalid_join_code' => 'Nieprawidłowe hasło dostępu do prywatnego lobby.',
     ];
 
     public function __construct(
@@ -336,6 +338,16 @@ final class GameController extends AppController
         $action = trim((string) ($_POST['action'] ?? 'join'));
 
         if ($action === 'join') {
+            $codeError = $this->verifyJoinCodeForUser(
+                $game,
+                $currentUser,
+                (string) ($_POST['join_code'] ?? ''),
+            );
+            if ($codeError !== null) {
+                header('Location: /game/' . $id . '?error=' . $codeError, true, 303);
+                exit;
+            }
+
             $result = $this->gameParticipantRepository->joinGame(
                 $id,
                 $userId,
@@ -396,6 +408,14 @@ final class GameController extends AppController
         $statusKey = '';
 
         if ($action === 'join') {
+            $providedCode = is_string($payload['join_code'] ?? null) ? $payload['join_code'] : '';
+            $codeError = $this->verifyJoinCodeForUser($game, $currentUser, $providedCode);
+            if ($codeError !== null) {
+                $statusCode = $codeError === 'join_code_required' ? 422 : 403;
+                $this->jsonError(self::ERROR_STATUS_MESSAGES[$codeError], $statusCode, $codeError);
+                return;
+            }
+
             $result = $this->gameParticipantRepository->joinGame(
                 $id,
                 $userId,
@@ -447,6 +467,8 @@ final class GameController extends AppController
             'message' => self::STATUS_MESSAGES[$statusKey] ?? 'Zaktualizowano Twój udział w ustawce.',
             'game' => [
                 'id' => $id,
+                'isPrivate' => $game->isPrivate(),
+                'requiresJoinCode' => $this->requiresJoinCodeForUser($game, $currentUser),
                 'slotsFilled' => $slotsFilled,
                 'slotsTotal' => $slotsTotal,
                 'missingPlayers' => $missingPlayers,
@@ -518,6 +540,8 @@ final class GameController extends AppController
             'id' => (int) $game->getId(),
             'title' => $game->getTitle(),
             'sport' => $game->getSportLabel(),
+            'isPrivate' => $game->isPrivate(),
+            'requiresJoinCode' => $this->requiresJoinCodeForUser($game, $currentUser),
             'location' => $pitch->getFullAddress(),
             'facility' => $pitch->getName(),
             'date' => $startsAt?->format('Y-m-d') ?? '',
@@ -541,6 +565,30 @@ final class GameController extends AppController
             'canManage' => $canManage,
             'isModeratorAction' => $isModeratorAction,
         ];
+    }
+
+    private function requiresJoinCodeForUser(Game $game, User $user): bool
+    {
+        return $game->requiresJoinCode() && !$user->canManageGame($game->getOrganizerId());
+    }
+
+    private function verifyJoinCodeForUser(Game $game, User $user, string $providedCode): ?string
+    {
+        if (!$this->requiresJoinCodeForUser($game, $user)) {
+            return null;
+        }
+
+        $trimmed = trim($providedCode);
+        if ($trimmed === '') {
+            return 'join_code_required';
+        }
+
+        $hash = $game->getJoinCodeHash();
+        if ($hash === null || !password_verify($trimmed, $hash)) {
+            return 'invalid_join_code';
+        }
+
+        return null;
     }
 
     private function formatDateLabel(?DateTimeImmutable $startsAt): string

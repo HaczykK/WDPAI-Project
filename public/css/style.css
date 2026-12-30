@@ -4816,6 +4816,83 @@ body.auth-body {
 .details-join-form {
     display: flex;
     flex-direction: column;
+    gap: var(--space-2);
+}
+
+.details-join-code-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.details-join-code-label {
+    font-size: 0.66rem;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+}
+
+.details-join-code-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 4px 10px;
+    background-color: var(--color-surface);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    border-radius: var(--border-radius-sm);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.details-join-code-wrap:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgba(255, 42, 95, 0.18);
+}
+
+.details-join-code-input {
+    width: 100%;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 6px 0;
+}
+
+.details-join-code-input:focus {
+    outline: none;
+}
+
+.details-invite-copy-btn {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px var(--space-2);
+    background-color: var(--color-surface);
+    border: 1px dashed var(--color-border-card);
+    border-radius: var(--border-radius-sm);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.details-invite-copy-btn:hover {
+    border-color: var(--color-accent);
+    background-color: var(--color-surface-hover);
+    color: var(--color-accent);
+}
+
+.details-invite-copy-btn:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
 }
 
 .details-join-btn {

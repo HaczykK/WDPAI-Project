@@ -16,6 +16,29 @@
             .replace(/'/g, '&#39;');
     }
 
+    function copyTextToClipboard(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            return navigator.clipboard.writeText(text);
+        }
+
+        return new Promise(function (resolve, reject) {
+            try {
+                const area = document.createElement('textarea');
+                area.value = text;
+                area.setAttribute('readonly', '');
+                area.style.position = 'fixed';
+                area.style.opacity = '0';
+                document.body.appendChild(area);
+                area.select();
+                document.execCommand('copy');
+                document.body.removeChild(area);
+                resolve();
+            } catch (err) {
+                reject(err);
+            }
+        });
+    }
+
     function initAddressCopy() {
         const buttons = document.querySelectorAll('[data-copy-address]');
 
@@ -24,16 +47,40 @@
 
             button.addEventListener('click', function () {
                 const address = button.getAttribute('data-copy-address') || '';
-                if (!address || !navigator.clipboard) {
+                if (!address) {
                     return;
                 }
 
-                navigator.clipboard.writeText(address).then(function () {
+                copyTextToClipboard(address).then(function () {
                     button.textContent = '✔ SKOPIOWANO!';
                     setTimeout(function () {
                         button.textContent = defaultText;
                     }, 2000);
                 });
+            });
+        });
+    }
+
+    function initInviteLinkCopy() {
+        const buttons = document.querySelectorAll('[data-copy-invite]');
+
+        buttons.forEach(function (button) {
+            const defaultHtml = button.innerHTML;
+
+            button.addEventListener('click', function () {
+                const path = button.getAttribute('data-copy-invite') || window.location.pathname;
+                const inviteUrl = window.location.origin + path;
+
+                copyTextToClipboard(inviteUrl)
+                    .then(function () {
+                        button.innerHTML = '<span aria-hidden="true">✔</span><span>SKOPIOWANO LINK ZAPROSZENIA!</span>';
+                        setTimeout(function () {
+                            button.innerHTML = defaultHtml;
+                        }, 2200);
+                    })
+                    .catch(function () {
+                        showAsyncAlert('Nie udało się skopiować linku — skopiuj adres z paska przeglądarki.', true);
+                    });
             });
         });
     }
@@ -85,11 +132,14 @@
         return items.join('');
     }
 
-    function renderActionBody(gameId, gameState) {
+    function renderActionBody(gameId, gameState, fallbackRequiresJoinCode) {
         const safeId = encodeURIComponent(String(gameId));
         const isJoined = Boolean(gameState.isJoined);
         const myStatus = gameState.myStatus || '';
         const missingPlayers = Number(gameState.missingPlayers ?? 0);
+        const requiresJoinCode = typeof gameState.requiresJoinCode === 'boolean'
+            ? gameState.requiresJoinCode
+            : Boolean(fallbackRequiresJoinCode);
 
         if (isJoined) {
             const statusText = myStatus === 'bench'
@@ -115,17 +165,37 @@
             );
         }
 
-        const statusLine = missingPlayers > 0
-            ? 'Wolne miejsca: <strong>' + missingPlayers + '</strong> • Kliknij, aby zająć slot w zbiórce.'
-            : 'Brak wolnych miejsc w składzie • Możesz zapisać się na ławkę rezerwowych.';
-        const joinLabel = missingPlayers > 0 ? 'DOŁĄCZ DO SKŁADU' : 'DOŁĄCZ NA ŁAWKĘ';
+        const statusLine = requiresJoinCode
+            ? '🔒 Zamknięte lobby — wpisz hasło dostępu od organizatora, aby dołączyć.'
+            : (missingPlayers > 0
+                ? 'Wolne miejsca: <strong>' + missingPlayers + '</strong> • Kliknij, aby zająć slot w zbiórce.'
+                : 'Brak wolnych miejsc w składzie • Możesz zapisać się na ławkę rezerwowych.');
+        const joinLabel = requiresJoinCode
+            ? (missingPlayers > 0 ? 'DOŁĄCZ NA HASŁO' : 'NA ŁAWKĘ (HASŁO)')
+            : (missingPlayers > 0 ? 'DOŁĄCZ DO SKŁADU' : 'DOŁĄCZ NA ŁAWKĘ');
+        const joinIcon = requiresJoinCode ? '🔒' : '⚡';
+        const joinCodeMarkup = requiresJoinCode
+            ? (
+                '<div class="details-join-code-group">' +
+                    '<label for="details-join-code" class="details-join-code-label">HASŁO DOSTĘPU DO LOBBY</label>' +
+                    '<div class="details-join-code-wrap">' +
+                        '<span aria-hidden="true">🔑</span>' +
+                        '<input type="password" id="details-join-code" name="join_code" class="details-join-code-input" maxlength="32" required autocomplete="off" placeholder="Wpisz hasło od organizatora">' +
+                        '<button type="button" class="create-code-toggle-btn" data-toggle-details-code aria-label="Pokaż lub ukryj hasło dostępu" aria-pressed="false" title="Pokaż / ukryj hasło">' +
+                            '<span aria-hidden="true">👁</span>' +
+                        '</button>' +
+                    '</div>' +
+                '</div>'
+            )
+            : '';
 
         return (
             '<p class="details-action-status">' + statusLine + '</p>' +
             '<form method="POST" action="/game/' + safeId + '/join" class="details-join-form" data-async-join-form>' +
                 '<input type="hidden" name="action" value="join">' +
+                joinCodeMarkup +
                 '<button type="submit" class="details-join-btn">' +
-                    '<span aria-hidden="true">⚡</span>' +
+                    '<span aria-hidden="true">' + joinIcon + '</span>' +
                     '<span>' + joinLabel + '</span>' +
                 '</button>' +
             '</form>' +
@@ -184,7 +254,11 @@
             participantsList.innerHTML = renderParticipantsList(participants, missingPlayers);
         }
 
-        actionBody.innerHTML = renderActionBody(gameId, gameState);
+        const fallbackRequiresJoinCode = actionBody.getAttribute('data-requires-join-code') === '1';
+        if (typeof gameState.requiresJoinCode === 'boolean') {
+            actionBody.setAttribute('data-requires-join-code', gameState.requiresJoinCode ? '1' : '0');
+        }
+        actionBody.innerHTML = renderActionBody(gameId, gameState, fallbackRequiresJoinCode);
     }
 
     function initAsyncJoin() {
@@ -197,6 +271,22 @@
         if (!gameId) {
             return;
         }
+
+        actionBody.addEventListener('click', function (event) {
+            const toggleBtn = event.target.closest('[data-toggle-details-code]');
+            if (!toggleBtn) {
+                return;
+            }
+
+            const input = actionBody.querySelector('#details-join-code');
+            if (!input) {
+                return;
+            }
+
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            toggleBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        });
 
         let isSubmitting = false;
 
@@ -212,12 +302,25 @@
             }
 
             const actionInput = form.querySelector('input[name="action"]');
+            const joinCodeInput = form.querySelector('input[name="join_code"]');
             const submitBtn = form.querySelector('button[type="submit"]');
             if (!actionInput || !submitBtn) {
                 return;
             }
 
             const action = actionInput.value;
+            const requestBody = { action: action };
+
+            if (action === 'join' && joinCodeInput) {
+                const code = joinCodeInput.value.trim();
+                if (code === '') {
+                    showAsyncAlert('Ta ustawka jest prywatna — podaj hasło dostępu od organizatora.', true);
+                    joinCodeInput.focus();
+                    return;
+                }
+                requestBody.join_code = code;
+            }
+
             const previousHtml = submitBtn.innerHTML;
             isSubmitting = true;
 
@@ -236,7 +339,7 @@
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 credentials: 'same-origin',
-                body: JSON.stringify({ action: action }),
+                body: JSON.stringify(requestBody),
             })
                 .then(function (response) {
                     return response.text().then(function (rawText) {
@@ -270,6 +373,10 @@
                     submitBtn.classList.remove('is-loading');
                     submitBtn.removeAttribute('aria-busy');
                     submitBtn.innerHTML = previousHtml;
+                    if (joinCodeInput) {
+                        joinCodeInput.focus();
+                        joinCodeInput.select();
+                    }
                     showAsyncAlert(
                         (error && error.message) || 'Błąd połączenia z serwerem. Spróbuj ponownie.',
                         true
@@ -284,10 +391,12 @@
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
             initAddressCopy();
+            initInviteLinkCopy();
             initAsyncJoin();
         });
     } else {
         initAddressCopy();
+        initInviteLinkCopy();
         initAsyncJoin();
     }
 })();

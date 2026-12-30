@@ -38,6 +38,8 @@
         $participants = $gameData['participants'] ?? [];
         $isJoined = !empty($gameData['isJoined']);
         $myStatus = (string) ($gameData['myStatus'] ?? ($isJoined ? 'squad' : ''));
+        $isPrivate = !empty($gameData['isPrivate']);
+        $requiresJoinCode = !empty($gameData['requiresJoinCode']);
         $canManage = !empty($gameData['canManage']);
         $isModeratorAction = !empty($gameData['isModeratorAction']);
         $fillPercent = $slotsTotal > 0 ? (int) round(($slotsFilled / $slotsTotal) * 100) : 0;
@@ -89,6 +91,9 @@
                     <header class="details-hero-top">
                         <div class="details-badges-row">
                             <span class="match-discipline-badge"><?= htmlspecialchars($sport, ENT_QUOTES, 'UTF-8') ?></span>
+                            <?php if ($isPrivate): ?>
+                                <span class="spot-private-badge">🔒 PRYWATNE</span>
+                            <?php endif; ?>
                             <span class="details-id-tag">#<?= $gameId ?></span>
                         </div>
                         <span id="details-slots-pill" class="details-slots-pill<?= $missingPlayers <= 1 ? ' is-urgent' : '' ?>">
@@ -223,7 +228,11 @@
                 <section class="details-action-card" aria-labelledby="details-action-heading">
                     <h3 id="details-action-heading" class="details-side-overline">TWÓJ UDZIAŁ</h3>
 
-                    <div id="details-action-body" data-game-id="<?= $gameId ?>">
+                    <div
+                        id="details-action-body"
+                        data-game-id="<?= $gameId ?>"
+                        data-requires-join-code="<?= $requiresJoinCode ? '1' : '0' ?>"
+                    >
                     <?php if ($isJoined): ?>
                         <p class="details-action-status is-joined">
                             <span aria-hidden="true">✔</span>
@@ -239,7 +248,9 @@
                         </form>
                     <?php else: ?>
                         <p class="details-action-status">
-                            <?php if ($missingPlayers > 0): ?>
+                            <?php if ($requiresJoinCode): ?>
+                                🔒 Zamknięte lobby — wpisz hasło dostępu od organizatora, aby dołączyć.
+                            <?php elseif ($missingPlayers > 0): ?>
                                 Wolne miejsca: <strong><?= $missingPlayers ?></strong> • Kliknij, aby zająć slot w zbiórce.
                             <?php else: ?>
                                 Brak wolnych miejsc w składzie • Możesz zapisać się na ławkę rezerwowych.
@@ -247,9 +258,43 @@
                         </p>
                         <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form" data-async-join-form>
                             <input type="hidden" name="action" value="join">
+                            <?php if ($requiresJoinCode): ?>
+                                <div class="details-join-code-group">
+                                    <label for="details-join-code" class="details-join-code-label">HASŁO DOSTĘPU DO LOBBY</label>
+                                    <div class="details-join-code-wrap">
+                                        <span aria-hidden="true">🔑</span>
+                                        <input
+                                            type="password"
+                                            id="details-join-code"
+                                            name="join_code"
+                                            class="details-join-code-input"
+                                            maxlength="32"
+                                            required
+                                            autocomplete="off"
+                                            placeholder="Wpisz hasło od organizatora"
+                                        >
+                                        <button
+                                            type="button"
+                                            class="create-code-toggle-btn"
+                                            data-toggle-details-code
+                                            aria-label="Pokaż lub ukryj hasło dostępu"
+                                            aria-pressed="false"
+                                            title="Pokaż / ukryj hasło"
+                                        >
+                                            <span aria-hidden="true">👁</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                             <button type="submit" class="details-join-btn">
-                                <span aria-hidden="true">⚡</span>
-                                <span><?= $missingPlayers > 0 ? 'DOŁĄCZ DO SKŁADU' : 'DOŁĄCZ NA ŁAWKĘ' ?></span>
+                                <span aria-hidden="true"><?= $requiresJoinCode ? '🔒' : '⚡' ?></span>
+                                <span>
+                                    <?php if ($requiresJoinCode): ?>
+                                        <?= $missingPlayers > 0 ? 'DOŁĄCZ NA HASŁO' : 'NA ŁAWKĘ (HASŁO)' ?>
+                                    <?php else: ?>
+                                        <?= $missingPlayers > 0 ? 'DOŁĄCZ DO SKŁADU' : 'DOŁĄCZ NA ŁAWKĘ' ?>
+                                    <?php endif; ?>
+                                </span>
                             </button>
                         </form>
                         <a href="/locker-room?game=<?= $gameId ?>" class="details-locker-link is-secondary">
@@ -258,6 +303,15 @@
                         </a>
                     <?php endif; ?>
                     </div>
+
+                    <button
+                        type="button"
+                        class="details-invite-copy-btn"
+                        data-copy-invite="/game/<?= $gameId ?>"
+                    >
+                        <span aria-hidden="true">🔗</span>
+                        <span>KOPIUJ LINK ZAPROSZENIA</span>
+                    </button>
                 </section>
 
                 <?php if ($canManage): ?>
