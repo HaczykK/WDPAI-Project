@@ -8,6 +8,16 @@
 (function () {
     'use strict';
 
+    function getCsrfToken(form) {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) {
+            return meta.getAttribute('content');
+        }
+
+        const input = form ? form.querySelector('input[name="_csrf_token"]') : null;
+        return input ? input.value : '';
+    }
+
     function copyTextToClipboard(text) {
         if (navigator.clipboard && window.isSecureContext) {
             return navigator.clipboard.writeText(text);
@@ -281,12 +291,15 @@
                 submitBtn.setAttribute('aria-busy', 'true');
                 submitBtn.innerHTML = '<span class="loading-spinner" aria-hidden="true"></span><span>ZAPISYWANIE...</span>';
 
+                const csrfToken = getCsrfToken(form);
+
                 window.fetch('/api/locker-room/payment', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': csrfToken,
                     },
                     credentials: 'same-origin',
                     body: JSON.stringify({

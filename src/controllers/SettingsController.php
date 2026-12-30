@@ -42,6 +42,10 @@ final class SettingsController extends AppController
     public function update(): void
     {
         $user = $this->authService->requireAuthenticated();
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
         $userId = (int) $user->getId();
         $existingSettings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
 

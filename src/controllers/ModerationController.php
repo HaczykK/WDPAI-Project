@@ -113,6 +113,10 @@ final class ModerationController extends AppController
             return;
         }
 
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
         $action = trim((string) ($_POST['action'] ?? ''));
 
         if ($action === 'delete_game') {

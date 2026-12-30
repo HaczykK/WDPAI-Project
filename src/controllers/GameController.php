@@ -67,6 +67,9 @@ final class GameController extends AppController
     public function store(): void
     {
         $organizer = $this->authService->requireAuthenticated();
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
 
         $rawDuration = (string) ($_POST['duration'] ?? '90');
         $rawPlayers = (string) ($_POST['players_limit'] ?? '');
@@ -306,6 +309,10 @@ final class GameController extends AppController
     public function delete(int $id): void
     {
         $currentUser = $this->authService->requireAuthenticated();
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
         $game = $this->gameRepository->findById($id);
 
         if ($game === null) {
@@ -327,6 +334,10 @@ final class GameController extends AppController
     public function join(int $id): void
     {
         $currentUser = $this->authService->requireAuthenticated();
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
         $game = $this->gameRepository->findById($id);
 
         if ($game === null) {
@@ -383,6 +394,10 @@ final class GameController extends AppController
     {
         $currentUser = $this->requireApiUser($this->authService);
         if ($currentUser === null) {
+            return;
+        }
+
+        if (!$this->requireValidApiCsrf()) {
             return;
         }
 

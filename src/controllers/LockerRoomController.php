@@ -116,6 +116,9 @@ final class LockerRoomController extends AppController
     public function handleAction(): void
     {
         $user = $this->authService->requireAuthenticated();
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
 
         $rawGameId = (string) ($_POST['game_id'] ?? '');
         $action = trim((string) ($_POST['action'] ?? ''));
@@ -191,6 +194,10 @@ final class LockerRoomController extends AppController
     {
         $user = $this->requireApiUser($this->authService);
         if ($user === null) {
+            return;
+        }
+
+        if (!$this->requireValidApiCsrf()) {
             return;
         }
 

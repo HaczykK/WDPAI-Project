@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Szczegóły gry'), ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -243,6 +244,7 @@
                             <span>OTWÓRZ SZATNIĘ I SKŁADKI</span>
                         </a>
                         <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form" data-async-join-form>
+                            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="action" value="leave">
                             <button type="submit" class="details-leave-btn"><?= $myStatus === 'bench' ? 'Wypisz się z ławki' : 'Wypisz się ze składu' ?></button>
                         </form>
@@ -257,6 +259,7 @@
                             <?php endif; ?>
                         </p>
                         <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form" data-async-join-form>
+                            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="action" value="join">
                             <?php if ($requiresJoinCode): ?>
                                 <div class="details-join-code-group">
@@ -330,6 +333,7 @@
                             class="details-join-form"
                             onsubmit="return confirm('Czy na pewno chcesz trwale usunąć tę ustawkę?');"
                         >
+                            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                             <button type="submit" class="details-delete-btn">
                                 <span aria-hidden="true">🗑️</span>
                                 <span><?= $isModeratorAction ? 'USUŃ USTAWKĘ (MODERACJA)' : 'ODWOŁAJ I USUŃ USTAWKĘ' ?></span>

@@ -114,6 +114,7 @@
                     </div>
 
                     <form method="POST" action="/login" id="login-form" class="auth-form" novalidate>
+                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                         <!-- Pole: E-mail lub login -->
                         <div class="form-group">
                             <label for="login-field" class="form-label">E-MAIL LUB LOGIN</label>

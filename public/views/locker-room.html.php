@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
     <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Szatnia'), ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -312,6 +313,7 @@
                                                 <span>PINGNIJ</span>
                                             </button>
                                             <form method="POST" action="/locker-room" class="locker-payment-form" data-async-payment-form>
+                                                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
                                                 <input type="hidden" name="action" value="toggle_paid">
                                                 <input type="hidden" name="participant_user_id" value="<?= $memberUserId ?>">
@@ -400,6 +402,7 @@
                     </ul>
 
                     <form method="POST" action="/locker-room" class="locker-bench-form">
+                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
                         <input type="hidden" name="action" value="join_bench">
                         <button type="submit" class="locker-join-bench-btn">+ DOPISZ SIĘ DO REZERWY</button>

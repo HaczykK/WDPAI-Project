@@ -98,6 +98,7 @@
                     <?php endif; ?>
 
                     <form method="POST" action="/forgot-password" class="auth-form" novalidate>
+                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                         <div class="form-group">
                             <label for="forgot-email-field" class="form-label">ADRES E-MAIL</label>
                             <div class="input-wrapper">

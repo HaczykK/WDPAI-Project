@@ -120,6 +120,7 @@
                         </a>
                     <?php endif; ?>
                     <form method="POST" action="/logout" class="profile-logout-form">
+                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                         <button type="submit" class="profile-action-btn profile-action-logout">
                             <span aria-hidden="true">↪</span>
                             <span>WYLOGUJ SIĘ</span>
@@ -168,6 +169,7 @@
                     </div>
 
                     <form method="POST" action="/profile" class="profile-edit-form" novalidate>
+                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                         <div class="profile-edit-field">
                             <label for="profile-edit-nickname" class="profile-edit-label">NICK GRACZA</label>
                             <input

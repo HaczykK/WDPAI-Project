@@ -131,6 +131,7 @@
                                     class="moderation-inline-form"
                                     onsubmit="return confirm('Czy na pewno chcesz trwale usunąć ustawkę #<?= $gameId ?>?');"
                                 >
+                                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="delete_game">
                                     <input type="hidden" name="game_id" value="<?= $gameId ?>">
                                     <button type="submit" class="moderation-delete-btn">🗑️ Usuń</button>
@@ -189,6 +190,7 @@
                                 <span class="moderation-self-note">Twoja aktywna sesja</span>
                             <?php else: ?>
                                 <form method="POST" action="/moderation" class="moderation-role-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="update_role">
                                     <input type="hidden" name="user_id" value="<?= $uid ?>">
                                     <label for="role-user-<?= $uid ?>" class="visually-hidden">
@@ -207,6 +209,7 @@
                                     class="moderation-inline-form"
                                     <?= !$isBanned ? 'onsubmit="return confirm(\'Czy na pewno chcesz zablokować konto ' . $nickSafe . '?\');"' : '' ?>
                                 >
+                                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="toggle_ban">
                                     <input type="hidden" name="user_id" value="<?= $uid ?>">
                                     <input type="hidden" name="banned" value="<?= $isBanned ? '0' : '1' ?>">

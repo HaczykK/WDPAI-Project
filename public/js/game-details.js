@@ -7,6 +7,16 @@
 (function () {
     'use strict';
 
+    function getCsrfToken(form) {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.getAttribute('content')) {
+            return meta.getAttribute('content');
+        }
+
+        const input = form ? form.querySelector('input[name="_csrf_token"]') : null;
+        return input ? input.value : '';
+    }
+
     function escapeHtml(value) {
         return String(value ?? '')
             .replace(/&/g, '&amp;')
@@ -141,6 +151,11 @@
             ? gameState.requiresJoinCode
             : Boolean(fallbackRequiresJoinCode);
 
+        const csrfToken = escapeHtml(getCsrfToken(null));
+        const csrfInput = csrfToken
+            ? '<input type="hidden" name="_csrf_token" value="' + csrfToken + '">'
+            : '';
+
         if (isJoined) {
             const statusText = myStatus === 'bench'
                 ? 'Jesteś na ławce rezerwowych!'
@@ -159,6 +174,7 @@
                     '<span>OTWÓRZ SZATNIĘ I SKŁADKI</span>' +
                 '</a>' +
                 '<form method="POST" action="/game/' + safeId + '/join" class="details-join-form" data-async-join-form>' +
+                    csrfInput +
                     '<input type="hidden" name="action" value="leave">' +
                     '<button type="submit" class="details-leave-btn">' + leaveLabel + '</button>' +
                 '</form>'
@@ -192,6 +208,7 @@
         return (
             '<p class="details-action-status">' + statusLine + '</p>' +
             '<form method="POST" action="/game/' + safeId + '/join" class="details-join-form" data-async-join-form>' +
+                csrfInput +
                 '<input type="hidden" name="action" value="join">' +
                 joinCodeMarkup +
                 '<button type="submit" class="details-join-btn">' +
@@ -331,12 +348,15 @@
                 '<span class="loading-spinner" aria-hidden="true"></span>' +
                 '<span>' + (action === 'leave' ? 'WYPISYWANIE...' : 'ZAPISYWANIE...') + '</span>';
 
+            const csrfToken = getCsrfToken(form);
+
             window.fetch('/api/games/' + encodeURIComponent(String(gameId)) + '/join', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': csrfToken,
                 },
                 credentials: 'same-origin',
                 body: JSON.stringify(requestBody),

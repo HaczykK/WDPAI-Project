@@ -51,6 +51,10 @@ final class SecurityController extends AppController
             return;
         }
 
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
         $login = trim((string) ($_POST['login'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
 
@@ -97,6 +101,10 @@ final class SecurityController extends AppController
 
     public function logout(): void
     {
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
         $this->authService->logout();
 
         header('Location: /login?status=logged_out', true, 303);
@@ -122,6 +130,10 @@ final class SecurityController extends AppController
             $this->render('forgot-password', [
                 'pageTitle' => 'DoGrywka - Odzyskiwanie hasła',
             ]);
+            return;
+        }
+
+        if (!$this->requireValidCsrf()) {
             return;
         }
 
@@ -173,6 +185,10 @@ final class SecurityController extends AppController
             $this->render('register', [
                 'pageTitle' => 'DoGrywka - Zarejestruj się',
             ]);
+            return;
+        }
+
+        if (!$this->requireValidCsrf()) {
             return;
         }
 

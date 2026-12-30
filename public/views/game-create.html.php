@@ -127,6 +127,7 @@
         </div>
 
         <form method="POST" action="/game-create" id="game-create-form" class="create-form" novalidate>
+            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="create-grid">
                 <!-- Lewa kolumna: 4 kroki kreatora -->
                 <div class="create-steps-column">

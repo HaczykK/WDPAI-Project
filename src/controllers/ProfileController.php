@@ -50,6 +50,10 @@ final class ProfileController extends AppController
     public function update(): void
     {
         $user = $this->authService->requireAuthenticated();
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
         $userId = (int) $user->getId();
 
         $nickname = trim((string) ($_POST['nickname'] ?? ''));
