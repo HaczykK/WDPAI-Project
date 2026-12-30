@@ -2,6 +2,94 @@
 
 declare(strict_types=1);
 
+$appEnv = strtolower(trim((string) (getenv('APP_ENV') ?: 'production')));
+$isProduction = $appEnv === 'production';
+
+ini_set('log_errors', '1');
+ini_set('display_errors', $isProduction ? '0' : '1');
+ini_set('display_startup_errors', $isProduction ? '0' : '1');
+
+$renderServerError = static function (string $errorRef): void {
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    $requestPath = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    $acceptHeader = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
+    $wantsJson = str_starts_with($requestPath, '/api/')
+        || (str_contains($acceptHeader, 'application/json') && !str_contains($acceptHeader, 'text/html'));
+
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Cache-Control: no-store');
+    }
+
+    if ($wantsJson) {
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+        }
+
+        echo json_encode(
+            [
+                'ok' => false,
+                'code' => 'internal_server_error',
+                'error' => 'Wystąpił wewnętrzny błąd serwera. Spróbuj ponownie później.',
+                'ref' => $errorRef,
+            ],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
+        return;
+    }
+
+    $pageTitle = 'DoGrywka - 500 Błąd serwera';
+    $templatePath = __DIR__ . '/views/server-error.html.php';
+    if (is_file($templatePath)) {
+        require $templatePath;
+        return;
+    }
+
+    echo '<h1>500 - Błąd serwera</h1>';
+};
+
+set_exception_handler(static function (\Throwable $exception) use ($renderServerError): void {
+    $errorRef = bin2hex(random_bytes(4));
+    error_log(sprintf(
+        '[DOGRYWKA_ERROR ref=%s] %s: %s in %s:%d%s%s',
+        $errorRef,
+        $exception::class,
+        $exception->getMessage(),
+        $exception->getFile(),
+        $exception->getLine(),
+        PHP_EOL,
+        $exception->getTraceAsString(),
+    ));
+
+    $renderServerError($errorRef);
+});
+
+register_shutdown_function(static function () use ($renderServerError): void {
+    $lastError = error_get_last();
+    if ($lastError === null) {
+        return;
+    }
+
+    $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR];
+    if (!in_array($lastError['type'], $fatalTypes, true)) {
+        return;
+    }
+
+    $errorRef = bin2hex(random_bytes(4));
+    error_log(sprintf(
+        '[DOGRYWKA_FATAL ref=%s] %s in %s:%d',
+        $errorRef,
+        (string) ($lastError['message'] ?? 'Fatal error'),
+        (string) ($lastError['file'] ?? 'unknown'),
+        (int) ($lastError['line'] ?? 0),
+    ));
+
+    $renderServerError($errorRef);
+});
+
 require_once __DIR__ . '/../vendor/autoload.php';
 
 use App\Controller\AppController;
