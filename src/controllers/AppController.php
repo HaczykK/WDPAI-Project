@@ -6,15 +6,70 @@ namespace App\Controller;
 
 use App\Model\User;
 use App\Service\AuthService;
+use App\Service\CsrfService;
 
 abstract class AppController
 {
+    private ?CsrfService $csrfService = null;
+
+    public function setCsrfService(CsrfService $csrfService): void
+    {
+        $this->csrfService = $csrfService;
+    }
+
+    protected function getCsrfToken(): string
+    {
+        return $this->csrfService !== null ? $this->csrfService->getToken() : '';
+    }
+
+    protected function isCsrfValid(): bool
+    {
+        return $this->csrfService !== null && $this->csrfService->validateRequest();
+    }
+
+    /**
+     * Weryfikuje token CSRF dla formularzy POST (zwraca 403 Forbidden przy niezgodności).
+     */
+    protected function requireValidCsrf(
+        string $message = 'Token bezpieczeństwa formularza (CSRF) wygasł lub jest nieprawidłowy. Odśwież stronę i spróbuj ponownie.',
+    ): bool {
+        if ($this->isCsrfValid()) {
+            return true;
+        }
+
+        $this->renderForbidden($message);
+
+        return false;
+    }
+
+    /**
+     * Weryfikuje token CSRF dla endpointów JSON POST (zwraca 403 JSON przy niezgodności).
+     */
+    protected function requireValidApiCsrf(): bool
+    {
+        if ($this->isCsrfValid()) {
+            return true;
+        }
+
+        $this->jsonError(
+            'Nieprawidłowy lub brakujący token bezpieczeństwa CSRF. Odśwież stronę i spróbuj ponownie.',
+            403,
+            'invalid_csrf',
+        );
+
+        return false;
+    }
+
     protected function render(string $template, array $variables = []): void
     {
         $templatePath = dirname(__DIR__, 2) . '/public/views/' . $template . '.html.php';
 
         if (!is_file($templatePath)) {
             throw new \RuntimeException('View not found: ' . $template);
+        }
+
+        if ($this->csrfService !== null && !array_key_exists('csrfToken', $variables)) {
+            $variables['csrfToken'] = $this->csrfService->getToken();
         }
 
         extract($variables, EXTR_SKIP);

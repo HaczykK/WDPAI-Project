@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+use App\Controller\AppController;
 use App\Controller\DefaultController;
 use App\Controller\GameController;
 use App\Controller\LockerRoomController;
@@ -21,6 +22,7 @@ use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Routing;
 use App\Service\AuthService;
+use App\Service\CsrfService;
 
 $database = null;
 $getConnection = static function () use (&$database): PDO {
@@ -38,77 +40,90 @@ $getAuthService = static function () use (&$authService, $getConnection): AuthSe
     return $authService;
 };
 
+$csrfService = null;
+$getCsrfService = static function () use (&$csrfService, $getAuthService): CsrfService {
+    $csrfService ??= new CsrfService($getAuthService());
+
+    return $csrfService;
+};
+
+$attachCsrf = static function (AppController $controller) use ($getCsrfService): AppController {
+    $controller->setCsrfService($getCsrfService());
+
+    return $controller;
+};
+
 $routing = new Routing([
     DefaultController::class => static fn (): DefaultController => new DefaultController(),
-    SecurityController::class => static function () use ($getConnection, $getAuthService): SecurityController {
+    SecurityController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
-        return new SecurityController(
+        return $attachCsrf(new SecurityController(
             new UserRepository($connection),
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             $getAuthService(),
-        );
+        ));
     },
-    RegionController::class => static function () use ($getConnection, $getAuthService): RegionController {
+    RegionController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
-        return new RegionController(
+        return $attachCsrf(new RegionController(
             $getAuthService(),
             new UserRepository($connection),
             new UserSettingsRepository($connection),
             new GameRepository($connection),
-        );
+        ));
     },
-    LockerRoomController::class => static function () use ($getConnection, $getAuthService): LockerRoomController {
+    LockerRoomController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
-        return new LockerRoomController(
+        return $attachCsrf(new LockerRoomController(
             $getAuthService(),
             new UserSettingsRepository($connection),
             new GameRepository($connection),
             new GameParticipantRepository($connection),
-        );
+        ));
     },
-    ProfileController::class => static function () use ($getConnection, $getAuthService): ProfileController {
+    ProfileController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
-        return new ProfileController(
+        return $attachCsrf(new ProfileController(
             $getAuthService(),
             new UserRepository($connection),
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             new GameParticipantRepository($connection),
-        );
+        ));
     },
-    SettingsController::class => static function () use ($getConnection, $getAuthService): SettingsController {
+    SettingsController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
-        return new SettingsController(
+        return $attachCsrf(new SettingsController(
             $getAuthService(),
             new UserSettingsRepository($connection),
             new GameParticipantRepository($connection),
-        );
+        ));
     },
-    GameController::class => static function () use ($getConnection, $getAuthService): GameController {
+    GameController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
-        return new GameController(
+        return $attachCsrf(new GameController(
             $getAuthService(),
             new UserSettingsRepository($connection),
             new PitchRepository($connection),
             new GameRepository($connection),
             new GameParticipantRepository($connection),
-        );
+        ));
     },
-    ModerationController::class => static function () use ($getConnection, $getAuthService): ModerationController {
+    ModerationController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
-        return new ModerationController(
+        return $attachCsrf(new ModerationController(
             $getAuthService(),
             new GameRepository($connection),
             new UserRepository($connection),
-        );
+        ));
     },
 ]);
 
@@ -120,15 +135,15 @@ $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/forgot-password', SecurityController::class, 'forgotPassword');
 $routing->post('/forgot-password', SecurityController::class, 'forgotPassword');
-$routing->get('/home', DefaultController::class, 'index', static function () use ($getConnection, $getAuthService): DefaultController {
+$routing->get('/home', DefaultController::class, 'index', static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
     $connection = $getConnection();
 
-    return new DefaultController(
+    return $attachCsrf(new DefaultController(
         $getAuthService(),
         new UserSettingsRepository($connection),
         new StickerRepository($connection),
         new GameRepository($connection),
-    );
+    ));
 });
 $routing->get('/region', RegionController::class, 'show');
 $routing->get('/api/games', RegionController::class, 'apiGames');
