@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+use PHPMailer\PHPMailer\PHPMailer;
+
+/**
+ * Serwis wysyłki wiadomości e-mail przez SMTP (lokalnie Mailpit, na produkcji zewnętrzne SMTP).
+ */
+final class MailerService
+{
+    private string $host;
+    private int $port;
+    private string $username;
+    private string $password;
+    private string $encryption;
+    private string $fromAddress;
+    private string $fromName;
+    private string $appUrl;
+
+    public function __construct()
+    {
+        $this->host = $this->readEnv('MAIL_HOST', 'mailpit');
+        $rawPort = $this->readEnv('MAIL_PORT', '1025');
+        $this->port = ctype_digit($rawPort) ? (int) $rawPort : 1025;
+        $this->username = $this->readEnv('MAIL_USERNAME', '');
+        $this->password = $this->readEnv('MAIL_PASSWORD', '');
+        $this->encryption = strtolower($this->readEnv('MAIL_ENCRYPTION', ''));
+        $this->fromAddress = $this->readEnv('MAIL_FROM_ADDRESS', 'no-reply@dogrywka.pl');
+        $this->fromName = $this->readEnv('MAIL_FROM_NAME', 'DoGrywka');
+        $this->appUrl = rtrim($this->readEnv('APP_URL', 'http://localhost:8080'), '/');
+    }
+
+    public function getAppUrl(): string
+    {
+        return $this->appUrl;
+    }
+
+    public function send(
+        string $toEmail,
+        string $toName,
+        string $subject,
+        string $htmlBody,
+        string $textBody,
+    ): bool {
+        $recipient = trim($toEmail);
+        if ($recipient === '' || filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
+            return false;
+        }
+
+        $mail = new PHPMailer(true);
+
+        try {
+            $mail->isSMTP();
+            $mail->CharSet = PHPMailer::CHARSET_UTF8;
+            $mail->Host = $this->host;
+            $mail->Port = $this->port;
+            $mail->Timeout = 8;
+
+            if ($this->username !== '' || $this->password !== '') {
+                $mail->SMTPAuth = true;
+                $mail->Username = $this->username;
+                $mail->Password = $this->password;
+            } else {
+                $mail->SMTPAuth = false;
+                $mail->SMTPAutoTLS = false;
+            }
+
+            if ($this->encryption === 'tls' || $this->encryption === 'starttls') {
+                $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+            } elseif ($this->encryption === 'ssl' || $this->encryption === 'smtps') {
+                $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
+            } else {
+                $mail->SMTPSecure = '';
+            }
+
+            $mail->setFrom($this->fromAddress, $this->fromName);
+            $mail->addAddress($recipient, trim($toName));
+
+            $mail->isHTML(true);
+            $mail->Subject = $subject;
+            $mail->Body = $htmlBody;
+            $mail->AltBody = $textBody;
+
+            $mail->send();
+
+            return true;
+        } catch (\Throwable $exception) {
+            error_log(sprintf(
+                '[DOGRYWKA_MAIL_ERROR] to="%s" subject="%s" error="%s"',
+                $recipient,
+                $subject,
+                $exception->getMessage(),
+            ));
+
+            return false;
+        }
+    }
+
+    public function sendWelcomeEmail(string $toEmail, string $nickname): bool
+    {
+        $safeNick = htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8');
+        $loginUrl = $this->appUrl . '/login';
+        $safeLoginUrl = htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8');
+
+        $htmlContent = <<<HTML
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Siema <strong>{$safeNick}</strong>! Twoje konto w aplikacji <strong>DoGrywka</strong> zostało utworzone.
+            </p>
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Na start wrzuciliśmy na Twoją Ścianę Sław powitalną odznakę <strong>Vlepka #01 — Stały Bywalec</strong>.
+                Możesz już przeglądać aktywne ustawki w okolicy, dołączać do składów i organizować własne zbiórki na orlikach.
+            </p>
+            <p style="margin:24px 0;">
+                <a href="{$safeLoginUrl}" style="display:inline-block;background:#ff2a5f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
+                    Zaloguj się i wejdź do Bazy →
+                </a>
+            </p>
+        HTML;
+
+        $htmlBody = $this->wrapHtmlTemplate(
+            heading: 'Witamy na boisku, ' . $nickname . '!',
+            contentHtml: $htmlContent,
+            footerNote: 'Wiadomość została wysłana automatycznie po rejestracji w DoGrywce.',
+        );
+
+        $textBody = "Siema {$nickname}!\n\n"
+            . "Twoje konto w aplikacji DoGrywka zostało utworzone.\n"
+            . "Na start otrzymałeś powitalną vlepkę #01 — Stały Bywalec.\n\n"
+            . "Zaloguj się tutaj: {$loginUrl}\n\n"
+            . "Do zobaczenia na boisku!\nDoGrywka";
+
+        return $this->send(
+            toEmail: $toEmail,
+            toName: $nickname,
+            subject: 'DoGrywka — Witamy na rejonie! (Vlepka #01 odblokowana)',
+            htmlBody: $htmlBody,
+            textBody: $textBody,
+        );
+    }
+
+    public function wrapHtmlTemplate(string $heading, string $contentHtml, string $footerNote = ''): string
+    {
+        $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');
+        $safeFooter = htmlspecialchars(
+            $footerNote !== '' ? $footerNote : 'DoGrywka — organizacja lokalnych ustawek sportowych.',
+            ENT_QUOTES,
+            'UTF-8',
+        );
+
+        return <<<HTML
+        <!doctype html>
+        <html lang="pl">
+        <head><meta charset="UTF-8"></head>
+        <body style="margin:0;padding:24px;background:#0f141e;color:#f3f4f6;font-family:Arial,Helvetica,sans-serif;">
+            <div style="max-width:560px;margin:0 auto;background:#171e2c;border:1px solid #2b364d;border-radius:12px;overflow:hidden;">
+                <div style="padding:18px 24px;background:#111827;border-bottom:2px solid #ff2a5f;">
+                    <strong style="font-size:20px;letter-spacing:1.5px;color:#ff2a5f;">DOGRYWKA</strong>
+                </div>
+                <div style="padding:24px;color:#e5e7eb;">
+                    <h1 style="margin:0 0 16px;font-size:20px;color:#ffffff;">{$safeHeading}</h1>
+                    {$contentHtml}
+                </div>
+                <div style="padding:14px 24px;background:#111827;border-top:1px solid #2b364d;font-size:12px;color:#9ca3af;">
+                    {$safeFooter}
+                </div>
+            </div>
+        </body>
+        </html>
+        HTML;
+    }
+
+    private function readEnv(string $name, string $default): string
+    {
+        $value = getenv($name);
+        if ($value === false) {
+            return $default;
+        }
+
+        return trim($value);
+    }
+}

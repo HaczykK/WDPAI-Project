@@ -107,6 +107,13 @@
                         </div>
                     <?php endif; ?>
 
+                    <?php if (!empty($warningMessage)): ?>
+                        <div class="auth-alert auth-alert-error" role="status">
+                            <span class="alert-icon" aria-hidden="true">ℹ️</span>
+                            <span class="alert-message"><?= htmlspecialchars((string) $warningMessage, ENT_QUOTES, 'UTF-8') ?></span>
+                        </div>
+                    <?php endif; ?>
+
                     <!-- Komunikat walidacji po stronie klienta -->
                     <div id="login-client-alert" class="auth-alert auth-alert-error" role="alert" hidden>
                         <span class="alert-icon" aria-hidden="true">⚠️</span>

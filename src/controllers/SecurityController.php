@@ -11,6 +11,7 @@ use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
+use App\Service\MailerService;
 use PDOException;
 
 final class SecurityController extends AppController
@@ -24,6 +25,10 @@ final class SecurityController extends AppController
         'logged_out' => 'Wylogowano pomyślnie. Do zobaczenia na boisku!',
     ];
 
+    private const MAIL_STATUS_WARNINGS = [
+        'failed' => 'Nie udało się wysłać wiadomości powitalnej e-mail — konto zostało jednak poprawnie utworzone i możesz się zalogować.',
+    ];
+
     private const LOGIN_ERROR_MESSAGES = [
         'auth_required' => 'Zaloguj się, aby uzyskać dostęp do tej strony.',
         'account_banned' => 'To konto zostało zablokowane przez moderatora rejonu.',
@@ -35,6 +40,7 @@ final class SecurityController extends AppController
         private StickerRepository $stickerRepository,
         private AuthService $authService,
         private LoginAttemptRepository $loginAttemptRepository,
+        private MailerService $mailerService,
     ) {
     }
 
@@ -48,11 +54,13 @@ final class SecurityController extends AppController
 
             $statusKey = trim((string) ($_GET['status'] ?? ''));
             $errorKey = trim((string) ($_GET['error'] ?? ''));
+            $mailKey = trim((string) ($_GET['mail'] ?? ''));
 
             $this->render('login', [
                 'pageTitle' => 'DoGrywka - Zaloguj się',
                 'errorMessage' => self::LOGIN_ERROR_MESSAGES[$errorKey] ?? null,
                 'successMessage' => self::LOGIN_STATUS_MESSAGES[$statusKey] ?? null,
+                'warningMessage' => self::MAIL_STATUS_WARNINGS[$mailKey] ?? null,
             ]);
             return;
         }
@@ -339,14 +347,15 @@ final class SecurityController extends AppController
             return;
         }
 
+        $normalizedEmail = mb_strtolower($email);
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
         try {
-            $this->userRepository->runInTransaction(function () use ($nickname, $email, $passwordHash): void {
+            $this->userRepository->runInTransaction(function () use ($nickname, $normalizedEmail, $passwordHash): void {
                 $createdUser = $this->userRepository->create(new User(
                     id: null,
                     nickname: $nickname,
-                    email: mb_strtolower($email),
+                    email: $normalizedEmail,
                     passwordHash: $passwordHash,
                     role: User::ROLE_PLAYER,
                     level: 1,
@@ -371,7 +380,10 @@ final class SecurityController extends AppController
             throw $exception;
         }
 
-        header('Location: /login?status=registered', true, 303);
+        $mailSent = $this->mailerService->sendWelcomeEmail($normalizedEmail, $nickname);
+        $mailStatus = $mailSent ? 'sent' : 'failed';
+
+        header('Location: /login?status=registered&mail=' . $mailStatus, true, 303);
         exit;
     }
 

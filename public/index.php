@@ -112,6 +112,7 @@ use App\Repository\UserSettingsRepository;
 use App\Routing;
 use App\Service\AuthService;
 use App\Service\CsrfService;
+use App\Service\MailerService;
 
 $forceHttps = in_array(
     strtolower(trim((string) (getenv('APP_FORCE_HTTPS') ?: ''))),
@@ -163,6 +164,13 @@ $getCsrfService = static function () use (&$csrfService, $getAuthService): CsrfS
     return $csrfService;
 };
 
+$mailerService = null;
+$getMailerService = static function () use (&$mailerService): MailerService {
+    $mailerService ??= new MailerService();
+
+    return $mailerService;
+};
+
 $attachCsrf = static function (AppController $controller) use ($getCsrfService): AppController {
     $controller->setCsrfService($getCsrfService());
 
@@ -171,7 +179,7 @@ $attachCsrf = static function (AppController $controller) use ($getCsrfService):
 
 $routing = new Routing([
     DefaultController::class => static fn (): DefaultController => new DefaultController(),
-    SecurityController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
+    SecurityController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $getMailerService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new SecurityController(
@@ -180,6 +188,7 @@ $routing = new Routing([
             new StickerRepository($connection),
             $getAuthService(),
             new LoginAttemptRepository($connection),
+            $getMailerService(),
         ));
     },
     RegionController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {

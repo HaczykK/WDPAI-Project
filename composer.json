@@ -4,5 +4,8 @@
       "App\\": "src/",
       "App\\Controller\\": "src/controllers/"
     }
+  },
+  "require": {
+    "phpmailer/phpmailer": "^7.5"
   }
 }
