@@ -190,6 +190,53 @@ final class MailerService
         );
     }
 
+    public function sendTwoFactorCodeEmail(
+        string $toEmail,
+        string $nickname,
+        string $code,
+        int $ttlMinutes = 10,
+    ): bool {
+        $safeNick = htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8');
+        $safeCode = htmlspecialchars($code, ENT_QUOTES, 'UTF-8');
+
+        $htmlContent = <<<HTML
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Cześć <strong>{$safeNick}</strong>, wpisz poniższy jednorazowy kod weryfikacyjny, aby dokończyć logowanie do <strong>DoGrywki</strong>:
+            </p>
+            <div style="margin:22px 0;padding:18px 20px;background:#0f141e;border:1px dashed #ff2a5f;border-radius:10px;text-align:center;">
+                <span style="display:inline-block;font-size:32px;font-weight:900;letter-spacing:10px;color:#ffffff;font-family:'Courier New',monospace;">
+                    {$safeCode}
+                </span>
+            </div>
+            <p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#d1d5db;">
+                Kod jest jednorazowy i wygasa za <strong>{$ttlMinutes} minut</strong>.
+            </p>
+            <p style="margin:0;font-size:13px;line-height:1.5;color:#9ca3af;">
+                Nigdy nikomu nie podawaj tego kodu. Jeśli to nie Ty próbowałeś się zalogować, zmień swoje hasło.
+            </p>
+        HTML;
+
+        $htmlBody = $this->wrapHtmlTemplate(
+            heading: 'Twój kod weryfikacyjny 2FA',
+            contentHtml: $htmlContent,
+            footerNote: 'Jednorazowy kod logowania dwuetapowego ważny ' . $ttlMinutes . ' min.',
+        );
+
+        $textBody = "Cześć {$nickname},\n\n"
+            . "Twój jednorazowy kod weryfikacyjny 2FA do DoGrywki: {$code}\n"
+            . "Kod wygasa za {$ttlMinutes} minut.\n\n"
+            . "Jeśli to nie Ty próbowałeś się zalogować, zignoruj tę wiadomość i zmień hasło.\n"
+            . "DoGrywka";
+
+        return $this->send(
+            toEmail: $toEmail,
+            toName: $nickname,
+            subject: 'DoGrywka — Twój kod weryfikacyjny 2FA: ' . $code,
+            htmlBody: $htmlBody,
+            textBody: $textBody,
+        );
+    }
+
     public function wrapHtmlTemplate(string $heading, string $contentHtml, string $footerNote = ''): string
     {
         $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');

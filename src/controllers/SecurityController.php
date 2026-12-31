@@ -9,6 +9,7 @@ use App\Model\UserSettings;
 use App\Repository\LoginAttemptRepository;
 use App\Repository\PasswordResetRepository;
 use App\Repository\StickerRepository;
+use App\Repository\TwoFactorCodeRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
@@ -34,6 +35,7 @@ final class SecurityController extends AppController
     private const LOGIN_ERROR_MESSAGES = [
         'auth_required' => 'Zaloguj się, aby uzyskać dostęp do tej strony.',
         'account_banned' => 'To konto zostało zablokowane przez moderatora rejonu.',
+        'two_factor_expired' => 'Sesja weryfikacji 2FA wygasła. Zaloguj się ponownie, aby otrzymać nowy kod.',
     ];
 
     public function __construct(
@@ -44,6 +46,7 @@ final class SecurityController extends AppController
         private LoginAttemptRepository $loginAttemptRepository,
         private MailerService $mailerService,
         private PasswordResetRepository $passwordResetRepository,
+        private TwoFactorCodeRepository $twoFactorCodeRepository,
     ) {
     }
 
@@ -134,10 +137,151 @@ final class SecurityController extends AppController
         }
 
         $this->loginAttemptRepository->clearActiveWindow($login, $clientIp);
+
+        if ($user->isTwoFactorEnabled() && $user->getId() !== null) {
+            $userId = (int) $user->getId();
+            $code = $this->twoFactorCodeRepository->createCode($userId, TwoFactorCodeRepository::CODE_TTL_MINUTES);
+            $mailSent = $this->mailerService->sendTwoFactorCodeEmail(
+                $user->getEmail(),
+                $user->getNickname(),
+                $code,
+                TwoFactorCodeRepository::CODE_TTL_MINUTES,
+            );
+            $this->authService->startPendingTwoFactor($user);
+
+            $query = $mailSent ? '' : '?mail=failed';
+            header('Location: /login/verify' . $query, true, 303);
+            exit;
+        }
+
         $this->authService->login($user);
 
         header('Location: /home', true, 303);
         exit;
+    }
+
+    public function verifyTwoFactor(): void
+    {
+        if ($this->authService->getCurrentUser() !== null) {
+            header('Location: /home', true, 303);
+            exit;
+        }
+
+        $pendingUserId = $this->authService->getPendingTwoFactorUserId();
+        if ($pendingUserId === null) {
+            header('Location: /login?error=two_factor_expired', true, 303);
+            exit;
+        }
+
+        $pendingUser = $this->userRepository->findById($pendingUserId);
+        if ($pendingUser === null || $pendingUser->isBanned()) {
+            $this->authService->clearPendingTwoFactor();
+            $errorKey = $pendingUser !== null && $pendingUser->isBanned() ? 'account_banned' : 'two_factor_expired';
+            header('Location: /login?error=' . $errorKey, true, 303);
+            exit;
+        }
+
+        $maskedEmail = $this->maskEmail($pendingUser->getEmail());
+
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $statusKey = trim((string) ($_GET['status'] ?? ''));
+            $mailKey = trim((string) ($_GET['mail'] ?? ''));
+
+            $this->render('login-verify', [
+                'pageTitle' => 'DoGrywka - Weryfikacja 2FA',
+                'maskedEmail' => $maskedEmail,
+                'successMessage' => $statusKey === 'resent'
+                    ? 'Wysłaliśmy nowy 6-cyfrowy kod weryfikacyjny na Twój adres e-mail.'
+                    : null,
+                'errorMessage' => $mailKey === 'failed'
+                    ? 'Nie udało się wysłać wiadomości z kodem 2FA. Sprawdź serwer pocztowy i użyj przycisku „Wyślij nowy kod”.'
+                    : null,
+            ]);
+            return;
+        }
+
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
+        $action = trim((string) ($_POST['action'] ?? 'verify'));
+
+        if ($action === 'cancel') {
+            $this->twoFactorCodeRepository->invalidateAllForUser($pendingUserId);
+            $this->authService->clearPendingTwoFactor();
+            header('Location: /login', true, 303);
+            exit;
+        }
+
+        if ($action === 'resend') {
+            $code = $this->twoFactorCodeRepository->createCode(
+                $pendingUserId,
+                TwoFactorCodeRepository::CODE_TTL_MINUTES,
+            );
+            $mailSent = $this->mailerService->sendTwoFactorCodeEmail(
+                $pendingUser->getEmail(),
+                $pendingUser->getNickname(),
+                $code,
+                TwoFactorCodeRepository::CODE_TTL_MINUTES,
+            );
+            $this->authService->startPendingTwoFactor($pendingUser);
+
+            $query = $mailSent ? '?status=resent' : '?mail=failed';
+            header('Location: /login/verify' . $query, true, 303);
+            exit;
+        }
+
+        $submittedCode = trim((string) ($_POST['code'] ?? ''));
+        $normalizedCode = preg_replace('/\s+/', '', $submittedCode) ?? '';
+
+        if (preg_match('/^\d{6}$/', $normalizedCode) !== 1) {
+            http_response_code(422);
+            $this->render('login-verify', [
+                'pageTitle' => 'DoGrywka - Weryfikacja 2FA',
+                'maskedEmail' => $maskedEmail,
+                'errorMessage' => 'Podaj dokładnie 6 cyfr kodu weryfikacyjnego.',
+            ]);
+            return;
+        }
+
+        $verificationResult = $this->twoFactorCodeRepository->verifyCode($pendingUserId, $normalizedCode);
+
+        if ($verificationResult === TwoFactorCodeRepository::RESULT_VALID) {
+            $this->twoFactorCodeRepository->invalidateAllForUser($pendingUserId);
+            $this->authService->login($pendingUser);
+
+            header('Location: /home', true, 303);
+            exit;
+        }
+
+        if ($verificationResult === TwoFactorCodeRepository::RESULT_TOO_MANY_ATTEMPTS) {
+            $this->authService->clearPendingTwoFactor();
+            http_response_code(429);
+            $this->render('login-verify', [
+                'pageTitle' => 'DoGrywka - Weryfikacja 2FA',
+                'maskedEmail' => $maskedEmail,
+                'isLocked' => true,
+                'errorMessage' => 'Przekroczono limit błędnych prób kodu 2FA. Zaloguj się ponownie, aby wygenerować nowy kod.',
+            ]);
+            return;
+        }
+
+        if ($verificationResult === TwoFactorCodeRepository::RESULT_EXPIRED_OR_MISSING) {
+            http_response_code(400);
+            $this->render('login-verify', [
+                'pageTitle' => 'DoGrywka - Weryfikacja 2FA',
+                'maskedEmail' => $maskedEmail,
+                'errorMessage' => 'Kod weryfikacyjny wygasł lub został już wykorzystany. Kliknij „Wyślij nowy kod”.',
+            ]);
+            return;
+        }
+
+        http_response_code(401);
+        $this->render('login-verify', [
+            'pageTitle' => 'DoGrywka - Weryfikacja 2FA',
+            'maskedEmail' => $maskedEmail,
+            'errorMessage' => 'Nieprawidłowy kod weryfikacyjny. Sprawdź skrzynkę i spróbuj ponownie.',
+        ]);
     }
 
     public function logout(): void
@@ -226,6 +370,19 @@ final class SecurityController extends AppController
         }
 
         return '0.0.0.0';
+    }
+
+    private function maskEmail(string $email): string
+    {
+        $parts = explode('@', $email, 2);
+        if (count($parts) !== 2) {
+            return '***';
+        }
+
+        [$local, $domain] = $parts;
+        $visible = mb_substr($local, 0, min(2, mb_strlen($local)));
+
+        return $visible . '***@' . $domain;
     }
 
     public function forgotPassword(): void

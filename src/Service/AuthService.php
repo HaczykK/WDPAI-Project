@@ -16,6 +16,9 @@ final class AuthService
 {
     private const SESSION_USER_ID_KEY = 'auth_user_id';
     private const SESSION_USER_ROLE_KEY = 'auth_user_role';
+    private const SESSION_PENDING_2FA_USER_ID_KEY = 'pending_2fa_user_id';
+    private const SESSION_PENDING_2FA_CREATED_AT_KEY = 'pending_2fa_created_at';
+    private const PENDING_2FA_TTL_SECONDS = 600;
 
     private ?UserRepository $userRepository = null;
     private ?User $resolvedUser = null;
@@ -92,12 +95,79 @@ final class AuthService
             session_regenerate_id(true);
         }
 
+        unset(
+            $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY],
+            $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY],
+        );
+
         $_SESSION[self::SESSION_USER_ID_KEY] = $userId;
         $_SESSION[self::SESSION_USER_ROLE_KEY] = $user->getRole();
 
         $this->resolvedUser = $user;
         $this->userResolved = true;
         $this->loggedOutBecauseBanned = false;
+    }
+
+    /**
+     * Rozpoczyna etap pośredni logowania 2FA (użytkownik NIE otrzymuje jeszcze pełnej sesji).
+     */
+    public function startPendingTwoFactor(User $user): void
+    {
+        $userId = $user->getId();
+        if ($userId === null || $userId <= 0) {
+            throw new LogicException('Nie można rozpocząć weryfikacji 2FA dla użytkownika bez identyfikatora.');
+        }
+
+        $this->startSession();
+
+        unset(
+            $_SESSION[self::SESSION_USER_ID_KEY],
+            $_SESSION[self::SESSION_USER_ROLE_KEY],
+        );
+
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+
+        $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY] = $userId;
+        $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY] = time();
+
+        $this->resolvedUser = null;
+        $this->userResolved = false;
+        $this->loggedOutBecauseBanned = false;
+    }
+
+    public function getPendingTwoFactorUserId(): ?int
+    {
+        $this->startSession();
+
+        $rawId = $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY] ?? null;
+        $createdAt = $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY] ?? null;
+
+        $userId = null;
+        if (is_int($rawId) && $rawId > 0) {
+            $userId = $rawId;
+        } elseif (is_string($rawId) && ctype_digit($rawId) && (int) $rawId > 0) {
+            $userId = (int) $rawId;
+        }
+
+        if ($userId === null || !is_int($createdAt) || (time() - $createdAt) > self::PENDING_2FA_TTL_SECONDS) {
+            $this->clearPendingTwoFactor();
+
+            return null;
+        }
+
+        return $userId;
+    }
+
+    public function clearPendingTwoFactor(): void
+    {
+        $this->startSession();
+
+        unset(
+            $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY],
+            $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY],
+        );
     }
 
     public function logout(): void

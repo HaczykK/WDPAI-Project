@@ -108,6 +108,7 @@ use App\Repository\LoginAttemptRepository;
 use App\Repository\PasswordResetRepository;
 use App\Repository\PitchRepository;
 use App\Repository\StickerRepository;
+use App\Repository\TwoFactorCodeRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Routing;
@@ -191,6 +192,7 @@ $routing = new Routing([
             new LoginAttemptRepository($connection),
             $getMailerService(),
             new PasswordResetRepository($connection),
+            new TwoFactorCodeRepository($connection),
         ));
     },
     RegionController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
@@ -259,6 +261,8 @@ $routing = new Routing([
 $routing->get('/', SecurityController::class, 'login');
 $routing->get('/login', SecurityController::class, 'login');
 $routing->post('/login', SecurityController::class, 'login');
+$routing->get('/login/verify', SecurityController::class, 'verifyTwoFactor');
+$routing->post('/login/verify', SecurityController::class, 'verifyTwoFactor');
 $routing->post('/logout', SecurityController::class, 'logout');
 $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
