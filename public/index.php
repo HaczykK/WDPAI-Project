@@ -105,6 +105,7 @@ use App\Database;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
 use App\Repository\LoginAttemptRepository;
+use App\Repository\PasswordResetRepository;
 use App\Repository\PitchRepository;
 use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
@@ -189,6 +190,7 @@ $routing = new Routing([
             $getAuthService(),
             new LoginAttemptRepository($connection),
             $getMailerService(),
+            new PasswordResetRepository($connection),
         ));
     },
     RegionController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
@@ -261,6 +263,8 @@ $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');
 $routing->get('/forgot-password', SecurityController::class, 'forgotPassword');
 $routing->post('/forgot-password', SecurityController::class, 'forgotPassword');
+$routing->get('/reset-password', SecurityController::class, 'resetPassword');
+$routing->post('/reset-password', SecurityController::class, 'resetPassword');
 $routing->get('/home', DefaultController::class, 'index', static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
     $connection = $getConnection();
 

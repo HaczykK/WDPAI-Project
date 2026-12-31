@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Model\User;
 use App\Model\UserSettings;
 use App\Repository\LoginAttemptRepository;
+use App\Repository\PasswordResetRepository;
 use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
@@ -23,6 +24,7 @@ final class SecurityController extends AppController
     private const LOGIN_STATUS_MESSAGES = [
         'registered' => 'Konto zostało utworzone! Otrzymałeś powitalną vlepkę #01 — możesz się teraz zalogować.',
         'logged_out' => 'Wylogowano pomyślnie. Do zobaczenia na boisku!',
+        'password_reset' => 'Hasło zostało zmienione! Możesz teraz zalogować się nowym hasłem.',
     ];
 
     private const MAIL_STATUS_WARNINGS = [
@@ -41,6 +43,7 @@ final class SecurityController extends AppController
         private AuthService $authService,
         private LoginAttemptRepository $loginAttemptRepository,
         private MailerService $mailerService,
+        private PasswordResetRepository $passwordResetRepository,
     ) {
     }
 
@@ -256,11 +259,96 @@ final class SecurityController extends AppController
             return;
         }
 
-        // TODO: weryfikacja adresu w PostgreSQL i wysyłka tokenu resetującego przez Mailpit w kolejnym etapie
+        $user = $this->userRepository->findByEmail($email);
+        if ($user !== null && !$user->isBanned() && $user->getId() !== null) {
+            $rawToken = $this->passwordResetRepository->createToken(
+                (int) $user->getId(),
+                PasswordResetRepository::TOKEN_TTL_MINUTES,
+            );
+            $this->mailerService->sendPasswordResetEmail(
+                $user->getEmail(),
+                $user->getNickname(),
+                $rawToken,
+                PasswordResetRepository::TOKEN_TTL_MINUTES,
+            );
+        }
+
+        // Stały komunikat niezależnie od istnienia konta (ochrona przed enumeracją e-maili)
         $this->render('forgot-password', [
             'pageTitle' => 'DoGrywka - Odzyskiwanie hasła',
-            'successMessage' => 'Jeśli podany adres istnieje w bazie, wyślemy na niego link resetujący (wysyłkę przez Mailpit podepniemy w kolejnym etapie).',
+            'successMessage' => 'Jeśli konto o podanym adresie e-mail istnieje w systemie, wysłaliśmy na niego jednorazowy link do resetu hasła (ważny 30 minut).',
         ]);
+    }
+
+    public function resetPassword(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $token = trim((string) ($_GET['token'] ?? ''));
+            $validToken = $this->passwordResetRepository->findValidToken($token);
+
+            if ($validToken === null) {
+                http_response_code(400);
+            }
+
+            $this->render('reset-password', [
+                'pageTitle' => 'DoGrywka - Ustaw nowe hasło',
+                'token' => $token,
+                'isTokenValid' => $validToken !== null,
+                'errorMessage' => $validToken === null
+                    ? 'Link do resetu hasła jest nieprawidłowy, wygasł lub został już wykorzystany.'
+                    : null,
+            ]);
+            return;
+        }
+
+        if (!$this->requireValidCsrf()) {
+            return;
+        }
+
+        $token = trim((string) ($_POST['token'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
+        $passwordConfirm = (string) ($_POST['password_confirm'] ?? '');
+
+        $validToken = $this->passwordResetRepository->findValidToken($token);
+        if ($validToken === null) {
+            http_response_code(400);
+            $this->render('reset-password', [
+                'pageTitle' => 'DoGrywka - Ustaw nowe hasło',
+                'token' => '',
+                'isTokenValid' => false,
+                'errorMessage' => 'Link do resetu hasła jest nieprawidłowy, wygasł lub został już wykorzystany.',
+            ]);
+            return;
+        }
+
+        $errorMessage = $this->validatePasswordStrength($password);
+        if ($errorMessage === null && $password !== $passwordConfirm) {
+            $errorMessage = 'Podane hasła nie są takie same.';
+        }
+
+        if ($errorMessage !== null) {
+            http_response_code(422);
+            $this->render('reset-password', [
+                'pageTitle' => 'DoGrywka - Ustaw nowe hasło',
+                'token' => $token,
+                'isTokenValid' => true,
+                'errorMessage' => $errorMessage,
+            ]);
+            return;
+        }
+
+        $newHash = password_hash($password, PASSWORD_DEFAULT);
+        $userId = $validToken['user_id'];
+        $tokenId = $validToken['id'];
+
+        $this->userRepository->runInTransaction(function () use ($userId, $tokenId, $newHash): void {
+            $this->userRepository->updatePasswordHash($userId, $newHash);
+            $this->passwordResetRepository->markUsed($tokenId);
+            $this->passwordResetRepository->invalidateAllForUser($userId);
+        });
+
+        header('Location: /login?status=password_reset', true, 303);
+        exit;
     }
 
     private function validateForgotPassword(string $email): ?string

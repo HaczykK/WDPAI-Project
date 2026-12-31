@@ -271,6 +271,21 @@ final class UserRepository
         return $statement->rowCount() > 0;
     }
 
+    public function updatePasswordHash(int $userId, string $passwordHash): bool
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE users
+             SET password_hash = :password_hash,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id',
+        );
+        $statement->bindValue(':password_hash', $passwordHash, PDO::PARAM_STR);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
     private function findOneWhere(string $condition, int|string $value, int $paramType): ?User
     {
         $statement = $this->connection->prepare(

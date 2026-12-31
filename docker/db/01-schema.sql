@@ -161,6 +161,21 @@ CREATE INDEX IF NOT EXISTS login_attempts_ip_attempted_idx
 CREATE INDEX IF NOT EXISTS login_attempts_login_attempted_idx
     ON login_attempts (LOWER(login_identifier), attempted_at DESC);
 
+-- Jednorazowe tokeny resetu hasła (zapisywane wyłącznie jako hash SHA-256)
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    token_hash VARCHAR(64) NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS password_reset_tokens_user_idx
+    ON password_reset_tokens (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS password_reset_tokens_expires_idx
+    ON password_reset_tokens (expires_at);
+
 -- Funkcja wyzwalacza automatycznie aktualizująca updated_at przy każdej modyfikacji rekordu
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$

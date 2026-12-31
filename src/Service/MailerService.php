@@ -141,6 +141,55 @@ final class MailerService
         );
     }
 
+    public function sendPasswordResetEmail(
+        string $toEmail,
+        string $nickname,
+        string $rawToken,
+        int $ttlMinutes = 30,
+    ): bool {
+        $safeNick = htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8');
+        $resetUrl = $this->appUrl . '/reset-password?token=' . rawurlencode($rawToken);
+        $safeResetUrl = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+
+        $htmlContent = <<<HTML
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Cześć <strong>{$safeNick}</strong>, otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta w <strong>DoGrywce</strong>.
+            </p>
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Kliknij przycisk poniżej, aby ustawić nowe hasło. Link jest jednorazowy i wygaśnie za <strong>{$ttlMinutes} minut</strong>.
+            </p>
+            <p style="margin:24px 0;">
+                <a href="{$safeResetUrl}" style="display:inline-block;background:#ff2a5f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
+                    Ustaw nowe hasło →
+                </a>
+            </p>
+            <p style="margin:0;font-size:13px;line-height:1.5;color:#9ca3af;">
+                Jeśli to nie Ty wysłałeś prośbę o reset, po prostu zignoruj tę wiadomość — Twoje obecne hasło pozostanie bez zmian.
+            </p>
+        HTML;
+
+        $htmlBody = $this->wrapHtmlTemplate(
+            heading: 'Reset hasła do konta',
+            contentHtml: $htmlContent,
+            footerNote: 'Jednorazowy link resetujący ważny ' . $ttlMinutes . ' min.',
+        );
+
+        $textBody = "Cześć {$nickname},\n\n"
+            . "Otrzymaliśmy prośbę o reset hasła do Twojego konta w DoGrywce.\n"
+            . "Ustaw nowe hasło (link jednorazowy, ważny {$ttlMinutes} min):\n"
+            . "{$resetUrl}\n\n"
+            . "Jeśli to nie Ty prosiłeś o reset, zignoruj tę wiadomość.\n"
+            . "DoGrywka";
+
+        return $this->send(
+            toEmail: $toEmail,
+            toName: $nickname,
+            subject: 'DoGrywka — Jednorazowy link do resetu hasła',
+            htmlBody: $htmlBody,
+            textBody: $textBody,
+        );
+    }
+
     public function wrapHtmlTemplate(string $heading, string $contentHtml, string $footerNote = ''): string
     {
         $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');
