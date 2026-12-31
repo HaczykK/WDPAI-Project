@@ -196,16 +196,12 @@
                         <span>LUB ZALOGUJ SIĘ PRZEZ</span>
                     </div>
 
-                    <!-- Logowanie przez serwisy zewnętrzne -->
+                    <!-- Logowanie przez Google OAuth 2.0 -->
                     <div class="auth-social-actions">
-                        <button type="button" class="btn-social">
+                        <a href="/auth/google" class="btn-social btn-social-google">
                             <span class="social-icon" aria-hidden="true">G</span>
-                            <span>GOOGLE</span>
-                        </button>
-                        <button type="button" class="btn-social">
-                            <span class="social-icon" aria-hidden="true"></span>
-                            <span>APPLE</span>
-                        </button>
+                            <span>KONTYNUUJ PRZEZ GOOGLE</span>
+                        </a>
                     </div>
 
                     <!-- Informacja o rejestracji pod formularzem -->

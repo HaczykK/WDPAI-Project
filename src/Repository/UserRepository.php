@@ -17,7 +17,7 @@ final class UserRepository
      * Minimalny zestaw kolumn użytkownika (bez password_hash) używany poza logowaniem.
      */
     private const PUBLIC_SELECT = '
-        SELECT id, nickname, email, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at
+        SELECT id, nickname, email, google_id, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at
         FROM users
     ';
 
@@ -25,7 +25,7 @@ final class UserRepository
      * Rozszerzony zestaw kolumn (z password_hash) używany wyłącznie podczas weryfikacji logowania.
      */
     private const AUTH_SELECT = '
-        SELECT id, nickname, email, password_hash, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at
+        SELECT id, nickname, email, google_id, password_hash, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at
         FROM users
     ';
 
@@ -78,6 +78,16 @@ final class UserRepository
     public function findByEmail(string $email): ?User
     {
         return $this->findOneWhere('LOWER(email) = LOWER(:value)', trim($email), PDO::PARAM_STR);
+    }
+
+    public function findByGoogleId(string $googleId): ?User
+    {
+        $normalized = trim($googleId);
+        if ($normalized === '') {
+            return null;
+        }
+
+        return $this->findOneWhere('google_id = :value', $normalized, PDO::PARAM_STR);
     }
 
     /**
@@ -142,6 +152,7 @@ final class UserRepository
             'INSERT INTO users (
                 nickname,
                 email,
+                google_id,
                 password_hash,
                 role,
                 level,
@@ -151,6 +162,7 @@ final class UserRepository
             ) VALUES (
                 :nickname,
                 :email,
+                :google_id,
                 :password_hash,
                 :role,
                 :level,
@@ -158,14 +170,16 @@ final class UserRepository
                 :bio,
                 :avatar_path
             )
-            RETURNING id, nickname, email, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at',
+            RETURNING id, nickname, email, google_id, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at',
         );
 
+        $googleId = $user->getGoogleId();
         $bio = $user->getBio();
         $avatarPath = $user->getAvatarPath();
 
         $statement->bindValue(':nickname', trim($user->getNickname()), PDO::PARAM_STR);
         $statement->bindValue(':email', mb_strtolower(trim($user->getEmail())), PDO::PARAM_STR);
+        $statement->bindValue(':google_id', $googleId, $googleId === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
         $statement->bindValue(':password_hash', $user->getPasswordHash(), PDO::PARAM_STR);
         $statement->bindValue(':role', $user->getRole(), PDO::PARAM_STR);
         $statement->bindValue(':level', $user->getLevel(), PDO::PARAM_INT);
@@ -295,6 +309,26 @@ final class UserRepository
              WHERE id = :id',
         );
         $statement->bindValue(':enabled', $enabled, PDO::PARAM_BOOL);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
+    public function linkGoogleId(int $userId, string $googleId): bool
+    {
+        $normalized = trim($googleId);
+        if ($normalized === '') {
+            return false;
+        }
+
+        $statement = $this->connection->prepare(
+            'UPDATE users
+             SET google_id = :google_id,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id',
+        );
+        $statement->bindValue(':google_id', $normalized, PDO::PARAM_STR);
         $statement->bindValue(':id', $userId, PDO::PARAM_INT);
         $statement->execute();
 
