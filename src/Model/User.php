@@ -27,6 +27,7 @@ final class User
         private ?string $createdAt = null,
         private ?string $updatedAt = null,
         private bool $isBanned = false,
+        private bool $twoFactorEnabled = false,
     ) {
     }
 
@@ -50,6 +51,7 @@ final class User
             createdAt: isset($row['created_at']) ? (string) $row['created_at'] : null,
             updatedAt: isset($row['updated_at']) ? (string) $row['updated_at'] : null,
             isBanned: (bool) ($row['is_banned'] ?? false),
+            twoFactorEnabled: (bool) ($row['two_factor_enabled'] ?? false),
         );
     }
 
@@ -81,6 +83,11 @@ final class User
     public function isBanned(): bool
     {
         return $this->isBanned;
+    }
+
+    public function isTwoFactorEnabled(): bool
+    {
+        return $this->twoFactorEnabled;
     }
 
     public function isPlayer(): bool

@@ -17,7 +17,7 @@ final class UserRepository
      * Minimalny zestaw kolumn użytkownika (bez password_hash) używany poza logowaniem.
      */
     private const PUBLIC_SELECT = '
-        SELECT id, nickname, email, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at
+        SELECT id, nickname, email, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at
         FROM users
     ';
 
@@ -25,7 +25,7 @@ final class UserRepository
      * Rozszerzony zestaw kolumn (z password_hash) używany wyłącznie podczas weryfikacji logowania.
      */
     private const AUTH_SELECT = '
-        SELECT id, nickname, email, password_hash, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at
+        SELECT id, nickname, email, password_hash, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at
         FROM users
     ';
 
@@ -158,7 +158,7 @@ final class UserRepository
                 :bio,
                 :avatar_path
             )
-            RETURNING id, nickname, email, role, is_banned, level, xp, bio, avatar_path, created_at, updated_at',
+            RETURNING id, nickname, email, role, is_banned, two_factor_enabled, level, xp, bio, avatar_path, created_at, updated_at',
         );
 
         $bio = $user->getBio();
@@ -280,6 +280,21 @@ final class UserRepository
              WHERE id = :id',
         );
         $statement->bindValue(':password_hash', $passwordHash, PDO::PARAM_STR);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
+    public function setTwoFactorEnabled(int $userId, bool $enabled): bool
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE users
+             SET two_factor_enabled = :enabled,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id',
+        );
+        $statement->bindValue(':enabled', $enabled, PDO::PARAM_BOOL);
         $statement->bindValue(':id', $userId, PDO::PARAM_INT);
         $statement->execute();
 

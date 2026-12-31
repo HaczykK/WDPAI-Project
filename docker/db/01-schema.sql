@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'player',
     is_banned BOOLEAN NOT NULL DEFAULT FALSE,
+    two_factor_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     level INTEGER NOT NULL DEFAULT 1,
     xp INTEGER NOT NULL DEFAULT 0,
     bio TEXT NULL,
@@ -175,6 +176,23 @@ CREATE INDEX IF NOT EXISTS password_reset_tokens_user_idx
     ON password_reset_tokens (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS password_reset_tokens_expires_idx
     ON password_reset_tokens (expires_at);
+
+-- Jednorazowe 6-cyfrowe kody 2FA wysyłane e-mailem (wyłącznie hash, ważne 10 min, limit prób)
+CREATE TABLE IF NOT EXISTS two_factor_codes (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    code_hash VARCHAR(255) NOT NULL,
+    attempts SMALLINT NOT NULL DEFAULT 0,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT two_factor_codes_attempts_check CHECK (attempts >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS two_factor_codes_user_idx
+    ON two_factor_codes (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS two_factor_codes_expires_idx
+    ON two_factor_codes (expires_at);
 
 -- Funkcja wyzwalacza automatycznie aktualizująca updated_at przy każdej modyfikacji rekordu
 CREATE OR REPLACE FUNCTION set_updated_at()

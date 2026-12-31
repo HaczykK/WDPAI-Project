@@ -224,13 +224,14 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         ));
     },
-    SettingsController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+    SettingsController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new SettingsController(
             $getAuthService(),
             new UserSettingsRepository($connection),
             new GameParticipantRepository($connection),
+            $getUserRepository(),
         ));
     },
     GameController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {

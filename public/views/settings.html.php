@@ -34,6 +34,7 @@
         $searchRadius = (int) ($settingsData['search_radius'] ?? 3);
         $visibility = (string) ($settingsData['visibility'] ?? 'public');
         $blikNumber = (string) ($settingsData['blik_number'] ?? '504 123 987');
+        $twoFactorEnabled = !empty($settingsData['two_factor_enabled']);
     ?>
 
     <header class="app-header settings-top-header">
@@ -263,6 +264,27 @@
                                 </div>
                             </div>
                             <button type="button" class="settings-mini-btn" data-focus-target="settings-blik">EDYTUJ</button>
+                        </div>
+
+                        <div class="settings-row settings-toggle-row">
+                            <div class="settings-row-with-icon">
+                                <span class="settings-row-icon" aria-hidden="true">🔐</span>
+                                <label for="settings-two-factor" class="settings-row-info">
+                                    <span class="settings-row-title">Weryfikacja dwuetapowa (2FA e-mail)</span>
+                                    <span class="settings-row-desc">Przy logowaniu wymagaj 6-cyfrowego kodu wysłanego na Twój adres e-mail</span>
+                                </label>
+                            </div>
+                            <label class="toggle-switch">
+                                <input
+                                    type="checkbox"
+                                    id="settings-two-factor"
+                                    name="two_factor_enabled"
+                                    value="1"
+                                    class="toggle-input"
+                                    <?= $twoFactorEnabled ? 'checked' : '' ?>
+                                >
+                                <span class="toggle-slider" aria-hidden="true"></span>
+                            </label>
                         </div>
                     </div>
                 </section>

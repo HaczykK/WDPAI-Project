@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Model\User;
 use App\Model\UserSettings;
 use App\Repository\GameParticipantRepository;
+use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
 
@@ -20,6 +21,7 @@ final class SettingsController extends AppController
         private AuthService $authService,
         private UserSettingsRepository $userSettingsRepository,
         private GameParticipantRepository $gameParticipantRepository,
+        private UserRepository $userRepository,
     ) {
     }
 
@@ -34,7 +36,7 @@ final class SettingsController extends AppController
 
         $this->renderSettings(
             $user,
-            $this->mapSettingsToView($settingsModel),
+            $this->mapSettingsToView($settingsModel, $user),
             successMessage: $successMessage,
         );
     }
@@ -60,6 +62,7 @@ final class SettingsController extends AppController
             'search_radius' => $searchRadius,
             'visibility' => trim((string) ($_POST['visibility'] ?? '')),
             'blik_number' => trim((string) ($_POST['blik_number'] ?? '')),
+            'two_factor_enabled' => (string) ($_POST['two_factor_enabled'] ?? '') === '1',
         ];
 
         $errorMessage = $this->validateSettings($formSettings);
@@ -87,6 +90,7 @@ final class SettingsController extends AppController
         );
 
         $this->userSettingsRepository->save($updatedSettings);
+        $this->userRepository->setTwoFactorEnabled($userId, $formSettings['two_factor_enabled']);
 
         header('Location: /settings?status=saved', true, 303);
         exit;
@@ -124,7 +128,7 @@ final class SettingsController extends AppController
     /**
      * @return array<string, mixed>
      */
-    private function mapSettingsToView(UserSettings $settings): array
+    private function mapSettingsToView(UserSettings $settings, User $user): array
     {
         return [
             'notify_assistant' => $settings->isNotifyAssistant(),
@@ -134,6 +138,7 @@ final class SettingsController extends AppController
             'search_radius' => $settings->getSearchRadius(),
             'visibility' => $settings->getProfileVisibility(),
             'blik_number' => $settings->getBlikNumber() ?? '',
+            'two_factor_enabled' => $user->isTwoFactorEnabled(),
         ];
     }
 
