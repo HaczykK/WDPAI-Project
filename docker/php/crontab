@@ -1,0 +1,2 @@
+# DoGrywka — czyszczenie wygaslych tokenow/kodow 2FA i przypomnienia meczowe (co 5 minut)
+*/5 * * * * /usr/local/bin/php /app/bin/cron.php >> /proc/1/fd/1 2>> /proc/1/fd/2
