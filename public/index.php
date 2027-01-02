@@ -114,6 +114,7 @@ use App\Repository\UserSettingsRepository;
 use App\Routing;
 use App\Service\AuthService;
 use App\Service\CsrfService;
+use App\Service\GoogleOAuthService;
 use App\Service\MailerService;
 
 $forceHttps = in_array(
@@ -173,6 +174,13 @@ $getMailerService = static function () use (&$mailerService): MailerService {
     return $mailerService;
 };
 
+$googleOAuthService = null;
+$getGoogleOAuthService = static function () use (&$googleOAuthService): GoogleOAuthService {
+    $googleOAuthService ??= new GoogleOAuthService();
+
+    return $googleOAuthService;
+};
+
 $attachCsrf = static function (AppController $controller) use ($getCsrfService): AppController {
     $controller->setCsrfService($getCsrfService());
 
@@ -181,7 +189,7 @@ $attachCsrf = static function (AppController $controller) use ($getCsrfService):
 
 $routing = new Routing([
     DefaultController::class => static fn (): DefaultController => new DefaultController(),
-    SecurityController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $getMailerService, $attachCsrf): AppController {
+    SecurityController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $getMailerService, $getGoogleOAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new SecurityController(
@@ -193,6 +201,7 @@ $routing = new Routing([
             $getMailerService(),
             new PasswordResetRepository($connection),
             new TwoFactorCodeRepository($connection),
+            $getGoogleOAuthService(),
         ));
     },
     RegionController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
@@ -263,6 +272,8 @@ $routing->get('/login', SecurityController::class, 'login');
 $routing->post('/login', SecurityController::class, 'login');
 $routing->get('/login/verify', SecurityController::class, 'verifyTwoFactor');
 $routing->post('/login/verify', SecurityController::class, 'verifyTwoFactor');
+$routing->get('/auth/google', SecurityController::class, 'googleRedirect');
+$routing->get('/auth/google/callback', SecurityController::class, 'googleCallback');
 $routing->post('/logout', SecurityController::class, 'logout');
 $routing->get('/register', SecurityController::class, 'register');
 $routing->post('/register', SecurityController::class, 'register');

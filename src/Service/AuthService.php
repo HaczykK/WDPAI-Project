@@ -18,7 +18,10 @@ final class AuthService
     private const SESSION_USER_ROLE_KEY = 'auth_user_role';
     private const SESSION_PENDING_2FA_USER_ID_KEY = 'pending_2fa_user_id';
     private const SESSION_PENDING_2FA_CREATED_AT_KEY = 'pending_2fa_created_at';
+    private const SESSION_OAUTH_STATE_KEY = 'google_oauth_state';
+    private const SESSION_OAUTH_STATE_CREATED_AT_KEY = 'google_oauth_state_created_at';
     private const PENDING_2FA_TTL_SECONDS = 600;
+    private const OAUTH_STATE_TTL_SECONDS = 600;
 
     private ?UserRepository $userRepository = null;
     private ?User $resolvedUser = null;
@@ -168,6 +171,49 @@ final class AuthService
             $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY],
             $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY],
         );
+    }
+
+    /**
+     * Generuje jednorazowy losowy parametr state do ochrony przepływu OAuth 2.0 przed CSRF.
+     */
+    public function createOAuthState(): string
+    {
+        $this->startSession();
+
+        $state = bin2hex(random_bytes(32));
+        $_SESSION[self::SESSION_OAUTH_STATE_KEY] = $state;
+        $_SESSION[self::SESSION_OAUTH_STATE_CREATED_AT_KEY] = time();
+
+        return $state;
+    }
+
+    /**
+     * Weryfikuje i natychmiast unieważnia jednorazowy parametr state z callbacka OAuth 2.0.
+     */
+    public function consumeAndVerifyOAuthState(?string $submittedState): bool
+    {
+        $this->startSession();
+
+        $storedState = $_SESSION[self::SESSION_OAUTH_STATE_KEY] ?? null;
+        $createdAt = $_SESSION[self::SESSION_OAUTH_STATE_CREATED_AT_KEY] ?? null;
+
+        unset(
+            $_SESSION[self::SESSION_OAUTH_STATE_KEY],
+            $_SESSION[self::SESSION_OAUTH_STATE_CREATED_AT_KEY],
+        );
+
+        if (
+            !is_string($storedState)
+            || $storedState === ''
+            || !is_int($createdAt)
+            || (time() - $createdAt) > self::OAUTH_STATE_TTL_SECONDS
+            || !is_string($submittedState)
+            || trim($submittedState) === ''
+        ) {
+            return false;
+        }
+
+        return hash_equals($storedState, trim($submittedState));
     }
 
     public function logout(): void

@@ -13,6 +13,7 @@ use App\Repository\TwoFactorCodeRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
+use App\Service\GoogleOAuthService;
 use App\Service\MailerService;
 use PDOException;
 
@@ -36,6 +37,10 @@ final class SecurityController extends AppController
         'auth_required' => 'Zaloguj się, aby uzyskać dostęp do tej strony.',
         'account_banned' => 'To konto zostało zablokowane przez moderatora rejonu.',
         'two_factor_expired' => 'Sesja weryfikacji 2FA wygasła. Zaloguj się ponownie, aby otrzymać nowy kod.',
+        'google_not_configured' => 'Logowanie przez Google wymaga uzupełnienia GOOGLE_CLIENT_ID i GOOGLE_CLIENT_SECRET w pliku .env.',
+        'google_cancelled' => 'Anulowano logowanie przez konto Google.',
+        'google_state_invalid' => 'Nieprawidłowy stan sesji OAuth (CSRF). Spróbuj zalogować się przez Google ponownie.',
+        'google_failed' => 'Nie udało się potwierdzić konta w Google. Spróbuj ponownie za chwilę.',
     ];
 
     public function __construct(
@@ -47,6 +52,7 @@ final class SecurityController extends AppController
         private MailerService $mailerService,
         private PasswordResetRepository $passwordResetRepository,
         private TwoFactorCodeRepository $twoFactorCodeRepository,
+        private GoogleOAuthService $googleOAuthService,
     ) {
     }
 
@@ -296,6 +302,122 @@ final class SecurityController extends AppController
         exit;
     }
 
+    public function googleRedirect(): void
+    {
+        if ($this->authService->getCurrentUser() !== null) {
+            header('Location: /home', true, 303);
+            exit;
+        }
+
+        if (!$this->googleOAuthService->isConfigured()) {
+            header('Location: /login?error=google_not_configured', true, 303);
+            exit;
+        }
+
+        $state = $this->authService->createOAuthState();
+        $authUrl = $this->googleOAuthService->buildAuthorizationUrl($state);
+
+        header('Location: ' . $authUrl, true, 302);
+        exit;
+    }
+
+    public function googleCallback(): void
+    {
+        if ($this->authService->getCurrentUser() !== null) {
+            header('Location: /home', true, 303);
+            exit;
+        }
+
+        if (!$this->googleOAuthService->isConfigured()) {
+            header('Location: /login?error=google_not_configured', true, 303);
+            exit;
+        }
+
+        if (trim((string) ($_GET['error'] ?? '')) !== '') {
+            header('Location: /login?error=google_cancelled', true, 303);
+            exit;
+        }
+
+        $submittedState = is_string($_GET['state'] ?? null) ? $_GET['state'] : null;
+        if (!$this->authService->consumeAndVerifyOAuthState($submittedState)) {
+            header('Location: /login?error=google_state_invalid', true, 303);
+            exit;
+        }
+
+        $code = trim((string) ($_GET['code'] ?? ''));
+        $profile = $this->googleOAuthService->exchangeCodeForUserProfile($code);
+        if ($profile === null) {
+            header('Location: /login?error=google_failed', true, 303);
+            exit;
+        }
+
+        $user = $this->userRepository->findByGoogleId($profile['googleId']);
+        $isNewAccount = false;
+
+        if ($user === null) {
+            $existingByEmail = $this->userRepository->findByEmail($profile['email']);
+            if ($existingByEmail !== null && $existingByEmail->getId() !== null) {
+                $this->userRepository->linkGoogleId((int) $existingByEmail->getId(), $profile['googleId']);
+                $user = $this->userRepository->findById((int) $existingByEmail->getId()) ?? $existingByEmail;
+            }
+        }
+
+        if ($user === null) {
+            $nickname = $this->generateUniqueOAuthNickname($profile['name'], $profile['email']);
+            $randomPasswordHash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
+
+            $user = $this->userRepository->runInTransaction(function () use ($nickname, $profile, $randomPasswordHash): User {
+                $createdUser = $this->userRepository->create(new User(
+                    id: null,
+                    nickname: $nickname,
+                    email: $profile['email'],
+                    passwordHash: $randomPasswordHash,
+                    role: User::ROLE_PLAYER,
+                    level: 1,
+                    xp: 0,
+                    googleId: $profile['googleId'],
+                ));
+
+                $userId = (int) $createdUser->getId();
+                $this->userSettingsRepository->save(UserSettings::defaultsForUser($userId));
+                $this->stickerRepository->awardByCode($userId, StickerRepository::WELCOME_STICKER_CODE);
+
+                return $createdUser;
+            });
+
+            $isNewAccount = true;
+        }
+
+        if ($user->isBanned()) {
+            header('Location: /login?error=account_banned', true, 303);
+            exit;
+        }
+
+        if ($isNewAccount) {
+            $this->mailerService->sendWelcomeEmail($user->getEmail(), $user->getNickname());
+        }
+
+        if ($user->isTwoFactorEnabled() && $user->getId() !== null) {
+            $userId = (int) $user->getId();
+            $twoFactorCode = $this->twoFactorCodeRepository->createCode($userId, TwoFactorCodeRepository::CODE_TTL_MINUTES);
+            $mailSent = $this->mailerService->sendTwoFactorCodeEmail(
+                $user->getEmail(),
+                $user->getNickname(),
+                $twoFactorCode,
+                TwoFactorCodeRepository::CODE_TTL_MINUTES,
+            );
+            $this->authService->startPendingTwoFactor($user);
+
+            header('Location: /login/verify' . ($mailSent ? '' : '?mail=failed'), true, 303);
+            exit;
+        }
+
+        $this->authService->login($user);
+
+        header('Location: /home', true, 303);
+        exit;
+    }
+
     private function validateLogin(string $login, string $password): ?string
     {
         if ($login === '') {
@@ -383,6 +505,33 @@ final class SecurityController extends AppController
         $visible = mb_substr($local, 0, min(2, mb_strlen($local)));
 
         return $visible . '***@' . $domain;
+    }
+
+    private function generateUniqueOAuthNickname(string $displayName, string $email): string
+    {
+        $source = trim($displayName) !== '' ? trim($displayName) : explode('@', $email)[0];
+        $transliterated = strtr($source, [
+            'ą' => 'a', 'ć' => 'c', 'ę' => 'e', 'ł' => 'l', 'ń' => 'n', 'ó' => 'o', 'ś' => 's', 'ź' => 'z', 'ż' => 'z',
+            'Ą' => 'A', 'Ć' => 'C', 'Ę' => 'E', 'Ł' => 'L', 'Ń' => 'N', 'Ó' => 'O', 'Ś' => 'S', 'Ź' => 'Z', 'Ż' => 'Z',
+        ]);
+        $cleaned = preg_replace('/[^a-zA-Z0-9_]+/', '_', $transliterated) ?? '';
+        $cleaned = trim($cleaned, '_');
+
+        if (mb_strlen($cleaned) < 3) {
+            $cleaned = 'Gracz_' . random_int(100, 999);
+        }
+
+        $base = mb_substr($cleaned, 0, 24);
+        $candidate = $base;
+        $attempt = 1;
+
+        while ($this->userRepository->existsByNickname($candidate)) {
+            $suffix = '_' . ($attempt <= 9 ? (string) $attempt : (string) random_int(10, 9999));
+            $candidate = mb_substr($base, 0, 30 - mb_strlen($suffix)) . $suffix;
+            $attempt++;
+        }
+
+        return $candidate;
     }
 
     public function forgotPassword(): void
