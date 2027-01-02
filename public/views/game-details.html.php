@@ -1,22 +1,6 @@
 <!doctype html>
 <html lang="pl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Szczegóły gry'), ENT_QUOTES, 'UTF-8') ?></title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
-    <script>
-        (function() {
-            var saved = localStorage.getItem('theme');
-            var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-theme', theme);
-        })();
-    </script>
-    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
-</head>
+<?php $pageTitle ??= 'DoGrywka - Szczegóły gry'; require __DIR__ . '/components/head.html.php'; ?>
 <body class="game-details-body">
     <?php
         $gameData = $game ?? [];
@@ -66,17 +50,7 @@
 
     <main class="game-details-layout">
         <!-- Komunikaty akcji POST (dołączenie / rezygnacja) -->
-        <?php if (!empty($errorMessage)): ?>
-            <div class="auth-alert auth-alert-error" role="alert">
-                <span class="alert-icon" aria-hidden="true">⚠️</span>
-                <span class="alert-message"><?= htmlspecialchars((string) $errorMessage, ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
-        <?php elseif (!empty($actionMessage)): ?>
-            <div class="auth-alert auth-alert-success" role="status">
-                <span class="alert-icon" aria-hidden="true">✔</span>
-                <span class="alert-message"><?= htmlspecialchars((string) $actionMessage, ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
-        <?php endif; ?>
+        <?php require __DIR__ . '/components/flash-alerts.html.php'; ?>
 
         <!-- Dynamiczny komunikat dla asynchronicznego zapisu/wypisania fetch() -->
         <div id="details-async-alert" class="auth-alert auth-alert-success" role="status" aria-live="polite" hidden>

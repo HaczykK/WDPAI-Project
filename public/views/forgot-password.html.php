@@ -1,23 +1,6 @@
 <!doctype html>
 <html lang="pl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Odzyskiwanie hasła'), ENT_QUOTES, 'UTF-8') ?></title>
-    <!-- Czcionki miejskie / markerowe dla nagłówków -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
-    <!-- Skrypt anty-FOUC zapobiegający mignięciu motywu -->
-    <script>
-        (function() {
-            var saved = localStorage.getItem('theme');
-            var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-theme', theme);
-        })();
-    </script>
-    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
-</head>
+<?php $pageTitle ??= 'DoGrywka - Odzyskiwanie hasła'; require __DIR__ . '/components/head.html.php'; ?>
 <body class="auth-body">
     <header class="auth-top-bar">
         <a href="/login" class="auth-back-mobile" aria-label="Wróć do logowania" title="Wróć do logowania">
@@ -85,17 +68,7 @@
                         <a href="/register" class="auth-tab" role="tab" aria-selected="false">[ ZAREJESTRUJ SIĘ ]</a>
                     </div>
 
-                    <?php if (!empty($errorMessage)): ?>
-                        <div class="auth-alert auth-alert-error" role="alert">
-                            <span class="alert-icon" aria-hidden="true">⚠️</span>
-                            <span class="alert-message"><?= htmlspecialchars((string) $errorMessage, ENT_QUOTES, 'UTF-8') ?></span>
-                        </div>
-                    <?php elseif (!empty($successMessage)): ?>
-                        <div class="auth-alert auth-alert-success" role="status">
-                            <span class="alert-icon" aria-hidden="true">✔</span>
-                            <span class="alert-message"><?= htmlspecialchars((string) $successMessage, ENT_QUOTES, 'UTF-8') ?></span>
-                        </div>
-                    <?php endif; ?>
+                    <?php require __DIR__ . '/components/flash-alerts.html.php'; ?>
 
                     <form method="POST" action="/forgot-password" class="auth-form" novalidate>
                         <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">

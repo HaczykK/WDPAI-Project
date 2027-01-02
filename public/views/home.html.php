@@ -1,18 +1,6 @@
 <!doctype html>
 <html lang="pl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Baza'), ENT_QUOTES, 'UTF-8') ?></title>
-    <script>
-        (function() {
-            var saved = localStorage.getItem('theme');
-            var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-theme', theme);
-        })();
-    </script>
-    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
-</head>
+<?php $pageTitle ??= 'DoGrywka - Baza'; $includeFonts = false; require __DIR__ . '/components/head.html.php'; ?>
 <body>
     <?php
         $playerData = $player ?? [];
@@ -80,12 +68,7 @@
     </header>
 
     <main class="home-layout">
-        <?php if (!empty($statusMessage)): ?>
-            <div class="auth-alert auth-alert-success" role="status">
-                <span class="alert-icon" aria-hidden="true">✔</span>
-                <span class="alert-message"><?= htmlspecialchars((string) $statusMessage, ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
-        <?php endif; ?>
+        <?php require __DIR__ . '/components/flash-alerts.html.php'; ?>
 
         <!-- Sekcja 1: Zdobyte vlepki -->
         <section class="stickers-section">

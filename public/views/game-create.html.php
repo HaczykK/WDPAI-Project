@@ -1,22 +1,6 @@
 <!doctype html>
 <html lang="pl">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars((string) ($pageTitle ?? 'DoGrywka - Stwórz ustawkę'), ENT_QUOTES, 'UTF-8') ?></title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
-    <script>
-        (function() {
-            var saved = localStorage.getItem('theme');
-            var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-theme', theme);
-        })();
-    </script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-    <link rel="stylesheet" href="/css/style.css?v=<?= (int) filemtime(dirname(__DIR__) . '/css/style.css') ?>">
-</head>
+<?php $pageTitle ??= 'DoGrywka - Stwórz ustawkę'; $includeLeaflet = true; require __DIR__ . '/components/head.html.php'; ?>
 <body class="game-create-body">
     <?php
         $playerData = $player ?? [];
@@ -115,17 +99,7 @@
         </section>
 
         <!-- Komunikaty walidacji z backendu -->
-        <?php if (!empty($errorMessage)): ?>
-            <div class="auth-alert auth-alert-error" role="alert">
-                <span class="alert-icon" aria-hidden="true">⚠️</span>
-                <span class="alert-message"><?= htmlspecialchars((string) $errorMessage, ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
-        <?php elseif (!empty($successMessage)): ?>
-            <div class="auth-alert auth-alert-success" role="status">
-                <span class="alert-icon" aria-hidden="true">✔</span>
-                <span class="alert-message"><?= htmlspecialchars((string) $successMessage, ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
-        <?php endif; ?>
+        <?php require __DIR__ . '/components/flash-alerts.html.php'; ?>
 
         <!-- Komunikat walidacji po stronie klienta -->
         <div id="create-client-alert" class="auth-alert auth-alert-error" role="alert" hidden>
