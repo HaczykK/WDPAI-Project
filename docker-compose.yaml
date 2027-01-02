@@ -7,11 +7,11 @@ services:
       - "${APP_PORT:-8080}:80"
     volumes:
       - .:/app/
-    links:
+    depends_on:
       - php
     networks:
       - pg-network
-  
+
   db:
     build:
       context: .
@@ -32,7 +32,7 @@ services:
     volumes:
       - pg-data:/var/lib/postgresql/data
       - ./docker/db:/docker-entrypoint-initdb.d
-  
+
   php:
     build:
       context: .
@@ -70,16 +70,6 @@ services:
       - pg-network
     restart: unless-stopped
     command: ["sh", "-c", "tr -d '\\r' < /app/docker/php/crontab > /etc/crontabs/root && chmod 0600 /etc/crontabs/root && exec crond -f -l 8"]
-  
-  ollama:
-    image: ollama/ollama:latest
-    gpus: all
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    networks:
-      - pg-network
 
   mailpit:
     image: axllent/mailpit:latest
@@ -96,6 +86,9 @@ services:
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
     ports:
       - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - pg-network
 
@@ -104,4 +97,3 @@ networks:
 
 volumes:
   pg-data:
-  ollama_data:
