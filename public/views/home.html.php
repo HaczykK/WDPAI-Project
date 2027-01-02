@@ -17,6 +17,7 @@
     <?php
         $playerData = $player ?? [];
         $nickname = (string) ($playerData['nickname'] ?? 'Kamil_10');
+        $avatarPath = trim((string) ($playerData['avatarPath'] ?? ''));
         $level = (int) ($playerData['level'] ?? 1);
         $rank = (string) ($playerData['rank'] ?? 'Gracz Rejonu');
         $nextRank = (string) ($playerData['nextRank'] ?? 'Weteran Orlika');
@@ -52,7 +53,13 @@
         <section class="user-status-card">
             <div class="user-status-header">
                 <div class="user-badge-level">
-                    <div class="user-avatar-mini">🔥</div>
+                    <div class="user-avatar-mini">
+                        <?php if ($avatarPath !== ''): ?>
+                            <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="Avatar gracza <?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?>" class="avatar-img">
+                        <?php else: ?>
+                            🔥
+                        <?php endif; ?>
+                    </div>
                     <div class="user-title-group">
                         <span class="user-level-tag">Poziom <?= $level ?></span>
                         <h2><?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?></h2>

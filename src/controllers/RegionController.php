@@ -41,6 +41,7 @@ final class RegionController extends AppController
             'activeNav' => 'region',
             'player' => [
                 'nickname' => $user->getNickname(),
+                'avatarPath' => $user->getAvatarPath(),
                 'level' => $user->getLevel(),
             ],
             'regionMeta' => [

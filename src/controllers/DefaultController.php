@@ -71,6 +71,7 @@ final class DefaultController extends AppController
             'statusMessage' => self::STATUS_MESSAGES[$statusKey] ?? null,
             'player' => [
                 'nickname' => $user->getNickname(),
+                'avatarPath' => $user->getAvatarPath(),
                 'level' => $user->getLevel(),
                 'rank' => $user->getRankTitle(),
                 'nextRank' => $user->getNextRankTitle(),

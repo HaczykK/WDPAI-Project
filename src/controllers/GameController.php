@@ -213,6 +213,7 @@ final class GameController extends AppController
             'activeNav' => 'game-create',
             'player' => [
                 'nickname' => $user->getNickname(),
+                'avatarPath' => $user->getAvatarPath(),
                 'level' => $user->getLevel(),
                 'blikPhone' => $settings->getBlikNumber() ?? 'Do uzupełnienia w Ustawieniach',
             ],

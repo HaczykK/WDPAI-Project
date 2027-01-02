@@ -20,6 +20,7 @@
     <?php
         $playerData = $player ?? [];
         $nickname = (string) ($playerData['nickname'] ?? 'Kamil_10');
+        $avatarPath = trim((string) ($playerData['avatarPath'] ?? ''));
         $rank = (string) ($playerData['rank'] ?? 'Kierownik Orlika');
         $roleLabel = (string) ($playerData['roleLabel'] ?? 'Gracz rejonu');
         $isModerator = !empty($playerData['isModerator']);
@@ -64,7 +65,13 @@
                         <strong class="header-user-name"><?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?></strong>
                         <span class="header-user-level">POZIOM <?= $level ?></span>
                     </div>
-                    <span class="header-user-avatar" aria-hidden="true">👤</span>
+                    <span class="header-user-avatar" aria-hidden="true">
+                        <?php if ($avatarPath !== ''): ?>
+                            <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" class="avatar-img">
+                        <?php else: ?>
+                            👤
+                        <?php endif; ?>
+                    </span>
                 </div>
             </div>
         </div>
@@ -88,7 +95,15 @@
             <article class="profile-hero-card">
                 <div class="profile-hero-top">
                     <div class="profile-avatar-box">
-                        <span class="profile-avatar-placeholder" aria-hidden="true">⚽</span>
+                        <?php if ($avatarPath !== ''): ?>
+                            <img
+                                src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>"
+                                alt="Zdjęcie profilowe gracza <?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?>"
+                                class="avatar-img"
+                            >
+                        <?php else: ?>
+                            <span class="profile-avatar-placeholder" aria-hidden="true">⚽</span>
+                        <?php endif; ?>
                         <span class="profile-live-badge"><?= htmlspecialchars($leagueBadge, ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
 
@@ -168,8 +183,33 @@
                         <a href="/profile" class="profile-edit-close" aria-label="Zamknij edycję profilu">✕</a>
                     </div>
 
-                    <form method="POST" action="/profile" class="profile-edit-form" novalidate>
+                    <form method="POST" action="/profile" enctype="multipart/form-data" class="profile-edit-form" novalidate>
                         <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                        <div class="profile-edit-field">
+                            <label for="profile-edit-avatar" class="profile-edit-label">ZDJĘCIE PROFILOWE (AVATAR)</label>
+                            <input
+                                type="file"
+                                id="profile-edit-avatar"
+                                name="avatar"
+                                class="profile-edit-file-input"
+                                accept="image/jpeg,image/png,image/webp"
+                            >
+                            <span class="profile-edit-hint">Dozwolone formaty: JPG, PNG lub WebP, maksymalnie 2 MB.</span>
+                            <?php if ($avatarPath !== ''): ?>
+                                <div class="profile-avatar-current-row">
+                                    <img
+                                        src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>"
+                                        alt="Aktualny avatar"
+                                        class="profile-avatar-thumb"
+                                    >
+                                    <label class="profile-avatar-remove-label">
+                                        <input type="checkbox" name="remove_avatar" value="1">
+                                        <span>Usuń obecne zdjęcie profilowe</span>
+                                    </label>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
                         <div class="profile-edit-field">
                             <label for="profile-edit-nickname" class="profile-edit-label">NICK GRACZA</label>
                             <input

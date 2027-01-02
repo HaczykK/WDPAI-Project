@@ -310,6 +310,7 @@ final class LockerRoomController extends AppController
             'activeNav' => 'locker-room',
             'player' => [
                 'nickname' => $user->getNickname(),
+                'avatarPath' => $user->getAvatarPath(),
                 'level' => $user->getLevel(),
                 'sector' => mb_strtoupper($settings->getCity() . ' • ' . $settings->getDistrict()),
             ],

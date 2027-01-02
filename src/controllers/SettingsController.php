@@ -113,6 +113,7 @@ final class SettingsController extends AppController
             'activeNav' => 'settings',
             'player' => [
                 'nickname' => $user->getNickname(),
+                'avatarPath' => $user->getAvatarPath(),
                 'email' => $user->getEmail(),
                 'rank' => $user->getRankTitle(),
                 'level' => $user->getLevel(),

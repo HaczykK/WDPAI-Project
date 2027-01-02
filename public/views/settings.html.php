@@ -20,6 +20,7 @@
     <?php
         $playerData = $player ?? [];
         $nickname = (string) ($playerData['nickname'] ?? 'Kapi');
+        $avatarPath = trim((string) ($playerData['avatarPath'] ?? ''));
         $email = (string) ($playerData['email'] ?? 'kapi@osiedle.pl');
         $rank = (string) ($playerData['rank'] ?? 'Kierownik Orlika');
         $level = (int) ($playerData['level'] ?? 24);
@@ -80,7 +81,15 @@
 
             <div class="settings-profile-main">
                 <div class="settings-avatar-wrap">
-                    <span class="settings-avatar-icon" aria-hidden="true">⚽</span>
+                    <?php if ($avatarPath !== ''): ?>
+                        <img
+                            src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>"
+                            alt="Zdjęcie profilowe gracza <?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?>"
+                            class="avatar-img"
+                        >
+                    <?php else: ?>
+                        <span class="settings-avatar-icon" aria-hidden="true">⚽</span>
+                    <?php endif; ?>
                     <span class="settings-avatar-dot" aria-hidden="true">●</span>
                 </div>
                 <div class="settings-profile-meta">

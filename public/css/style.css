@@ -1752,6 +1752,71 @@ body.auth-body {
     font-size: 2.2rem;
 }
 
+.avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: calc(var(--border-radius) - 2px);
+}
+
+.header-user-avatar {
+    overflow: hidden;
+}
+
+.header-user-avatar .avatar-img {
+    border-radius: 50%;
+}
+
+.user-avatar-mini {
+    overflow: hidden;
+}
+
+.user-avatar-mini .avatar-img {
+    border-radius: inherit;
+}
+
+.profile-edit-file-input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: var(--border-radius-sm);
+    border: 1px dashed var(--color-border-card);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.profile-edit-file-input:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.profile-avatar-current-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.profile-avatar-thumb {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--color-border-card);
+}
+
+.profile-avatar-remove-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
 .profile-live-badge {
     position: absolute;
     bottom: -8px;

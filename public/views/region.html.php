@@ -21,6 +21,7 @@
     <?php
         $playerData = $player ?? [];
         $nickname = (string) ($playerData['nickname'] ?? 'Kapi');
+        $avatarPath = trim((string) ($playerData['avatarPath'] ?? ''));
         $level = (int) ($playerData['level'] ?? 7);
 
         $meta = $regionMeta ?? [];
@@ -74,7 +75,13 @@
                         <strong class="header-user-name"><?= htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8') ?></strong>
                         <span class="header-user-level">POZIOM <?= $level ?></span>
                     </div>
-                    <span class="header-user-avatar" aria-hidden="true">👤</span>
+                    <span class="header-user-avatar" aria-hidden="true">
+                        <?php if ($avatarPath !== ''): ?>
+                            <img src="<?= htmlspecialchars($avatarPath, ENT_QUOTES, 'UTF-8') ?>" alt="" class="avatar-img">
+                        <?php else: ?>
+                            👤
+                        <?php endif; ?>
+                    </span>
                 </a>
             </div>
         </div>
