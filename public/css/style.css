@@ -45,8 +45,9 @@
     /* Układ desktopowy */
     --sidebar-width: 260px;
 
-    /* Typografia miejska / akcentowa */
-    --font-display: 'Permanent Marker', 'Impact', system-ui, -apple-system, sans-serif;
+    /* Typografia sportowo-techniczna (z pełnym wsparciem polskich znaków) */
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-display: 'Chakra Petch', system-ui, -apple-system, sans-serif;
 }
 
 /* 2. Motyw ciemny (aktywowany przez atrybut data-theme="dark") */
@@ -115,7 +116,7 @@ button:focus-visible {
    ========================================================================== */
 body {
     margin: 0;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
     background-color: var(--color-bg);
     color: var(--color-text);
     line-height: 1.5;
@@ -514,11 +515,48 @@ a {
 
 .match-title {
     margin: 0;
-    font-size: 1rem;
-    font-weight: 800;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 700;
     color: var(--color-text);
     text-transform: uppercase;
     letter-spacing: 0.5px;
+}
+
+.match-title-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.15s ease;
+}
+
+.match-title-link:hover {
+    color: var(--color-primary);
+}
+
+.match-badges-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.match-cost-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 3px 7px;
+    border-radius: var(--border-radius-sm);
+    background-color: var(--color-surface-card);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    letter-spacing: 0.3px;
+}
+
+.match-address {
+    display: inline;
+    font-style: normal;
 }
 
 .match-footer {
@@ -762,6 +800,14 @@ a {
         padding: var(--space-4) var(--space-4) 0;
     }
 
+    .home-top-header .header-brand {
+        display: none;
+    }
+
+    .home-top-header .header-top {
+        justify-content: flex-end;
+    }
+
     .app-footer {
         margin-left: var(--sidebar-width);
         max-width: 1200px;
@@ -791,8 +837,9 @@ a {
     .mobile-nav::before {
         content: "DOGRYWKA";
         display: block;
-        font-size: 1.35rem;
-        font-weight: 900;
+        font-family: var(--font-display);
+        font-size: 1.4rem;
+        font-weight: 700;
         letter-spacing: 2px;
         color: var(--color-text);
         padding: var(--space-2) var(--space-2) var(--space-4);
@@ -6304,6 +6351,98 @@ html[data-theme="dark"] .spot-private-badge {
 
 .region-spot-card.is-private {
     border-color: rgba(245, 158, 11, 0.4);
+}
+
+/* Status zapisu gracza na kartach /home i /region oraz w popupach mapy */
+.spot-joined-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.45px;
+    text-transform: uppercase;
+}
+
+.spot-joined-badge.is-squad {
+    background-color: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(5, 150, 105, 0.45);
+    color: #047857;
+}
+
+.spot-joined-badge.is-bench {
+    background-color: rgba(2, 132, 199, 0.14);
+    border: 1px solid rgba(2, 132, 199, 0.45);
+    color: #0369a1;
+}
+
+html[data-theme="dark"] .spot-joined-badge.is-squad {
+    background-color: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #34d399;
+}
+
+html[data-theme="dark"] .spot-joined-badge.is-bench {
+    background-color: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #38bdf8;
+}
+
+.match-card.is-joined,
+.region-spot-card.is-joined,
+.region-featured-card.is-joined {
+    border-color: rgba(16, 185, 129, 0.42);
+}
+
+.btn-join.is-joined,
+.region-join-btn.is-joined,
+.region-spot-join-btn.is-joined {
+    background-color: var(--color-surface-card);
+    color: #047857;
+    border: 1px solid rgba(5, 150, 105, 0.5);
+    box-shadow: none;
+}
+
+.btn-join.is-joined:hover,
+.region-join-btn.is-joined:hover,
+.region-spot-join-btn.is-joined:hover {
+    background-color: rgba(16, 185, 129, 0.14);
+    color: #065f46;
+    box-shadow: none;
+}
+
+html[data-theme="dark"] .btn-join.is-joined,
+html[data-theme="dark"] .region-join-btn.is-joined,
+html[data-theme="dark"] .region-spot-join-btn.is-joined {
+    background-color: rgba(16, 185, 129, 0.14);
+    color: #34d399;
+    border-color: rgba(52, 211, 153, 0.55);
+}
+
+html[data-theme="dark"] .btn-join.is-joined:hover,
+html[data-theme="dark"] .region-join-btn.is-joined:hover,
+html[data-theme="dark"] .region-spot-join-btn.is-joined:hover {
+    background-color: rgba(16, 185, 129, 0.24);
+    color: #6ee7b7;
+}
+
+.popup-badges-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.map-spot-pin.is-joined {
+    border-color: #10b981;
+}
+
+.map-pin-joined {
+    font-size: 0.68rem;
+    font-weight: 900;
+    color: #6ee7b7;
 }
 
 .map-pin-slots {

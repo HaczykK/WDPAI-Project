@@ -18,10 +18,12 @@ final class AuthService
     private const SESSION_USER_ROLE_KEY = 'auth_user_role';
     private const SESSION_PENDING_2FA_USER_ID_KEY = 'pending_2fa_user_id';
     private const SESSION_PENDING_2FA_CREATED_AT_KEY = 'pending_2fa_created_at';
+    private const SESSION_PENDING_2FA_REMEMBER_KEY = 'pending_2fa_remember_me';
     private const SESSION_OAUTH_STATE_KEY = 'google_oauth_state';
     private const SESSION_OAUTH_STATE_CREATED_AT_KEY = 'google_oauth_state_created_at';
     private const PENDING_2FA_TTL_SECONDS = 600;
     private const OAUTH_STATE_TTL_SECONDS = 600;
+    private const REMEMBER_ME_LIFETIME_SECONDS = 1209600; // 14 dni
 
     private ?UserRepository $userRepository = null;
     private ?User $resolvedUser = null;
@@ -74,6 +76,7 @@ final class AuthService
 
         $isHttps = self::isHttpsRequest();
 
+        ini_set('session.gc_maxlifetime', (string) self::REMEMBER_ME_LIFETIME_SECONDS);
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
@@ -85,7 +88,7 @@ final class AuthService
         session_start();
     }
 
-    public function login(User $user): void
+    public function login(User $user, bool $rememberMe = false): void
     {
         $userId = $user->getId();
         if ($userId === null || $userId <= 0) {
@@ -96,11 +99,13 @@ final class AuthService
 
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
+            $this->applySessionCookieLifetime($rememberMe ? self::REMEMBER_ME_LIFETIME_SECONDS : 0);
         }
 
         unset(
             $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY],
             $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY],
+            $_SESSION[self::SESSION_PENDING_2FA_REMEMBER_KEY],
         );
 
         $_SESSION[self::SESSION_USER_ID_KEY] = $userId;
@@ -114,7 +119,7 @@ final class AuthService
     /**
      * Rozpoczyna etap pośredni logowania 2FA (użytkownik NIE otrzymuje jeszcze pełnej sesji).
      */
-    public function startPendingTwoFactor(User $user): void
+    public function startPendingTwoFactor(User $user, bool $rememberMe = false): void
     {
         $userId = $user->getId();
         if ($userId === null || $userId <= 0) {
@@ -134,10 +139,18 @@ final class AuthService
 
         $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY] = $userId;
         $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY] = time();
+        $_SESSION[self::SESSION_PENDING_2FA_REMEMBER_KEY] = $rememberMe;
 
         $this->resolvedUser = null;
         $this->userResolved = false;
         $this->loggedOutBecauseBanned = false;
+    }
+
+    public function isPendingTwoFactorRememberMe(): bool
+    {
+        $this->startSession();
+
+        return !empty($_SESSION[self::SESSION_PENDING_2FA_REMEMBER_KEY]);
     }
 
     public function getPendingTwoFactorUserId(): ?int
@@ -170,6 +183,33 @@ final class AuthService
         unset(
             $_SESSION[self::SESSION_PENDING_2FA_USER_ID_KEY],
             $_SESSION[self::SESSION_PENDING_2FA_CREATED_AT_KEY],
+            $_SESSION[self::SESSION_PENDING_2FA_REMEMBER_KEY],
+        );
+    }
+
+    private function applySessionCookieLifetime(int $lifetimeSeconds): void
+    {
+        if (PHP_SAPI === 'cli' || headers_sent() || !ini_get('session.use_cookies')) {
+            return;
+        }
+
+        $sessionId = session_id();
+        if ($sessionId === '') {
+            return;
+        }
+
+        $params = session_get_cookie_params();
+        setcookie(
+            session_name(),
+            $sessionId,
+            [
+                'expires' => $lifetimeSeconds > 0 ? time() + $lifetimeSeconds : 0,
+                'path' => (string) ($params['path'] ?? '/'),
+                'domain' => (string) ($params['domain'] ?? ''),
+                'secure' => self::isHttpsRequest(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ],
         );
     }
 

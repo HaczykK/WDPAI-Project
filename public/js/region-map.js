@@ -24,10 +24,13 @@
         const slots = escapeHtml((spot.slotsFilled ?? 0) + '/' + (spot.slotsTotal ?? 0));
         const tone = escapeHtml(spot.badgeTone || 'neutral');
         const isPrivate = Boolean(spot.isPrivate);
+        const isJoined = Boolean(spot.isJoined || spot.myStatus === 'squad' || spot.myStatus === 'bench');
         const lockPrefix = isPrivate ? '<span class="map-pin-lock" aria-hidden="true">🔒</span>' : '';
+        const joinedPrefix = isJoined ? '<span class="map-pin-joined" aria-hidden="true">✔</span>' : '';
 
         return (
-            '<div class="map-spot-pin tone-' + tone + (isPrivate ? ' is-private' : '') + '">' +
+            '<div class="map-spot-pin tone-' + tone + (isPrivate ? ' is-private' : '') + (isJoined ? ' is-joined' : '') + '">' +
+                joinedPrefix +
                 lockPrefix +
                 '<span class="map-pin-name">' + label + '</span>' +
                 '<span class="map-pin-slots">' + slots + '</span>' +
@@ -43,14 +46,26 @@
         const distance = spot.distanceLabel ? ' • 📍 ' + escapeHtml(spot.distanceLabel) : '';
         const gameUrl = '/game/' + encodeURIComponent(String(spot.gameId || spot.id || 1));
         const isPrivate = Boolean(spot.isPrivate);
+        const isJoined = Boolean(spot.isJoined || spot.myStatus === 'squad' || spot.myStatus === 'bench');
         const privateBadge = isPrivate
             ? '<span class="popup-private-badge">🔒 PRYWATNE LOBBY</span>'
             : '';
-        const linkLabel = isPrivate ? 'Wejdź na hasło →' : 'Szczegóły / Dołącz →';
+        let joinedBadge = '';
+        if (spot.myStatus === 'squad') {
+            joinedBadge = '<span class="spot-joined-badge is-squad">✔ JESTEŚ W SKŁADZIE</span>';
+        } else if (spot.myStatus === 'bench') {
+            joinedBadge = '<span class="spot-joined-badge is-bench">⏳ JESTEŚ NA ŁAWCE</span>';
+        }
+        const badgesRow = (privateBadge || joinedBadge)
+            ? '<div class="popup-badges-row">' + joinedBadge + privateBadge + '</div>'
+            : '';
+        const linkLabel = isJoined
+            ? 'Szczegóły / Szatnia →'
+            : (isPrivate ? 'Wejdź na hasło →' : 'Szczegóły / Dołącz →');
 
         return (
             '<div class="map-spot-popup">' +
-                privateBadge +
+                badgesRow +
                 '<strong class="popup-title">' + title + '</strong>' +
                 '<p class="popup-meta">🕒 ' + time + ' • 👥 ' + slots + distance + '</p>' +
                 '<p class="popup-meta">💰 ' + cost + '</p>' +

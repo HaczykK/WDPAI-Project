@@ -9,13 +9,9 @@
         $level = (int) ($playerData['level'] ?? 7);
 
         $meta = $regionMeta ?? [];
-        $cityShort = (string) ($meta['cityShort'] ?? 'Kraków');
         $searchRadius = (int) ($meta['searchRadius'] ?? 3);
-        $city = (string) ($meta['city'] ?? 'Kraków, Krowodrza / Błonia');
         $centerLat = (float) ($meta['centerLat'] ?? 50.0647);
         $centerLng = (float) ($meta['centerLng'] ?? 19.9165);
-        $lighting = (string) ($meta['lighting'] ?? 'Włączone (do 22:30)');
-        $moderator = (string) ($meta['moderator'] ?? 'Młody_Koks (On-Duty)');
         $totalSpotsCount = (int) ($meta['totalSpotsCount'] ?? 0);
         $playersInGameCount = (int) ($meta['playersInGameCount'] ?? 28);
 
@@ -36,21 +32,10 @@
     <header class="app-header region-top-header">
         <div class="header-top">
             <div class="header-brand">
-                <div class="region-brand-line">
-                    <h1>DOGRYWKA</h1>
-                    <span class="region-sector-badge"><?= htmlspecialchars(mb_strtoupper($cityShort), ENT_QUOTES, 'UTF-8') ?></span>
-                </div>
-                <span class="header-subtitle region-city-subtitle">
-                    <span aria-hidden="true">📍</span>
-                    <span><?= htmlspecialchars($city, ENT_QUOTES, 'UTF-8') ?></span>
-                </span>
+                <h1>DOGRYWKA</h1>
             </div>
 
             <div class="header-actions">
-                <a href="/locker-room" class="header-btn" aria-label="Szatnia i powiadomienia" title="Szatnia i powiadomienia">
-                    <span class="dot-badge"></span>
-                    <span>🔔</span>
-                </a>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia" title="Ustawienia">
                     <span>⚙️</span>
                 </a>
@@ -281,24 +266,6 @@
                         </span>
                     </footer>
                 </section>
-
-                <!-- Kafelki statusu rejonu (widoczne na desktopie) -->
-                <div class="region-info-tiles">
-                    <article class="region-status-tile">
-                        <span class="region-tile-label">OŚWIETLENIE REJONU</span>
-                        <strong class="region-tile-value is-primary">
-                            <span aria-hidden="true">📍</span>
-                            <span><?= htmlspecialchars($lighting, ENT_QUOTES, 'UTF-8') ?></span>
-                        </strong>
-                    </article>
-                    <article class="region-status-tile">
-                        <span class="region-tile-label">LOKALNY MODERATOR</span>
-                        <strong class="region-tile-value is-accent">
-                            <span aria-hidden="true">🛡️</span>
-                            <span><?= htmlspecialchars($moderator, ENT_QUOTES, 'UTF-8') ?></span>
-                        </strong>
-                    </article>
-                </div>
             </div>
 
             <!-- Prawa kolumna (desktop) / Dół (mobile): Spot dnia i lista spotów -->
@@ -308,10 +275,16 @@
                     <?php
                         $featuredMissing = max(0, (int) $featured['slotsTotal'] - (int) $featured['slotsFilled']);
                         $featuredIsPrivate = !empty($featured['isPrivate']);
+                        $featuredHasLighting = !empty($featured['hasLighting']);
+                        $featuredMyStatus = $featured['myStatus'] ?? null;
+                        $featuredIsJoined = !empty($featured['isJoined']);
                         $featuredSearch = mb_strtolower($featured['title'] . ' ' . $featured['address'] . ' ' . $featured['description']);
+                        $featuredCardClasses = 'region-featured-card'
+                            . ($featuredIsPrivate ? ' is-private' : '')
+                            . ($featuredIsJoined ? ' is-joined' : '');
                     ?>
                     <article
-                        class="region-featured-card<?= $featuredIsPrivate ? ' is-private' : '' ?>"
+                        class="<?= $featuredCardClasses ?>"
                         data-spot-card
                         data-spot-id="<?= (int) $featured['id'] ?>"
                         data-sport="<?= htmlspecialchars((string) $featured['sportKey'], ENT_QUOTES, 'UTF-8') ?>"
@@ -326,6 +299,11 @@
                                 <?php if ($featuredIsPrivate): ?>
                                     <span class="spot-private-badge">🔒 PRYWATNE</span>
                                 <?php endif; ?>
+                                <?php if ($featuredMyStatus === 'squad'): ?>
+                                    <span class="spot-joined-badge is-squad">✔ W SKŁADZIE</span>
+                                <?php elseif ($featuredMyStatus === 'bench'): ?>
+                                    <span class="spot-joined-badge is-bench">⏳ NA ŁAWCE</span>
+                                <?php endif; ?>
                             </div>
                             <span class="featured-distance">
                                 <span aria-hidden="true">🏃</span>
@@ -334,10 +312,12 @@
                         </header>
 
                         <h2 class="featured-title"><?= htmlspecialchars((string) $featured['title'], ENT_QUOTES, 'UTF-8') ?></h2>
-                        <p class="featured-address"><?= htmlspecialchars((string) $featured['address'], ENT_QUOTES, 'UTF-8') ?> • <?= htmlspecialchars((string) $featured['facilityNote'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <p class="featured-address"><?= htmlspecialchars((string) $featured['address'], ENT_QUOTES, 'UTF-8') ?><?= trim((string) ($featured['facilityNote'] ?? '')) !== '' ? ' • ' . htmlspecialchars((string) $featured['facilityNote'], ENT_QUOTES, 'UTF-8') : '' ?></p>
 
                         <div class="featured-pitch-banner" aria-hidden="true">
-                            <span class="banner-lights-badge">OŚWIETLENIE WŁĄCZONE</span>
+                            <?php if ($featuredHasLighting): ?>
+                                <span class="banner-lights-badge">OŚWIETLENIE WŁĄCZONE</span>
+                            <?php endif; ?>
                             <span class="banner-sport-icon"><?= htmlspecialchars((string) $featured['sportIcon'], ENT_QUOTES, 'UTF-8') ?></span>
                             <span class="banner-time-badge">START <?= htmlspecialchars((string) $featured['startTime'], ENT_QUOTES, 'UTF-8') ?></span>
                         </div>
@@ -358,9 +338,14 @@
                         </div>
 
                         <div class="featured-actions-row">
-                            <a href="/game/<?= (int) $featured['gameId'] ?>" class="region-join-btn">
-                                <span aria-hidden="true"><?= $featuredIsPrivate ? '🔒' : '⚽' ?></span>
-                                <span><?= $featuredIsPrivate ? 'WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY' ?></span>
+                            <a href="/game/<?= (int) $featured['gameId'] ?>" class="region-join-btn<?= $featuredIsJoined ? ' is-joined' : '' ?>">
+                                <?php if ($featuredIsJoined): ?>
+                                    <span aria-hidden="true">✔</span>
+                                    <span>SZCZEGÓŁY / SZATNIA</span>
+                                <?php else: ?>
+                                    <span aria-hidden="true"><?= $featuredIsPrivate ? '🔒' : htmlspecialchars((string) $featured['sportIcon'], ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span><?= $featuredIsPrivate ? 'WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY' ?></span>
+                                <?php endif; ?>
                             </a>
                             <a href="/game-create?pitch=<?= (int) $featured['pitchId'] ?>" class="region-create-pitch-link" title="Utwórz nową ustawkę na tym obiekcie">
                                 + NOWA TUTAJ
@@ -381,10 +366,15 @@
                             <?php
                                 $spotMissing = max(0, (int) $spot['slotsTotal'] - (int) $spot['slotsFilled']);
                                 $spotIsPrivate = !empty($spot['isPrivate']);
+                                $spotMyStatus = $spot['myStatus'] ?? null;
+                                $spotIsJoined = !empty($spot['isJoined']);
                                 $spotSearch = mb_strtolower($spot['title'] . ' ' . $spot['address'] . ' ' . $spot['description']);
+                                $spotCardClasses = 'region-spot-card'
+                                    . ($spotIsPrivate ? ' is-private' : '')
+                                    . ($spotIsJoined ? ' is-joined' : '');
                             ?>
                             <li
-                                class="region-spot-card<?= $spotIsPrivate ? ' is-private' : '' ?>"
+                                class="<?= $spotCardClasses ?>"
                                 data-spot-card
                                 data-spot-id="<?= (int) $spot['id'] ?>"
                                 data-sport="<?= htmlspecialchars((string) $spot['sportKey'], ENT_QUOTES, 'UTF-8') ?>"
@@ -406,6 +396,11 @@
                                             <?php if ($spotIsPrivate): ?>
                                                 <span class="spot-private-badge">🔒 PRYWATNE</span>
                                             <?php endif; ?>
+                                            <?php if ($spotMyStatus === 'squad'): ?>
+                                                <span class="spot-joined-badge is-squad">✔ W SKŁADZIE</span>
+                                            <?php elseif ($spotMyStatus === 'bench'): ?>
+                                                <span class="spot-joined-badge is-bench">⏳ NA ŁAWCE</span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>
@@ -417,7 +412,9 @@
                                         <span>👥 <?= (int) $spot['slotsFilled'] ?>/<?= (int) $spot['slotsTotal'] ?> graczy <strong class="spot-open-count">(<?= $spotMissing ?> wolne)</strong></span>
                                         <span>💰 Zrzutka: <?= htmlspecialchars((string) $spot['costLabel'], ENT_QUOTES, 'UTF-8') ?></span>
                                     </div>
-                                    <a href="/game/<?= (int) $spot['gameId'] ?>" class="region-spot-join-btn"><?= $spotIsPrivate ? '🔒 WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY' ?></a>
+                                    <a href="/game/<?= (int) $spot['gameId'] ?>" class="region-spot-join-btn<?= $spotIsJoined ? ' is-joined' : '' ?>">
+                                        <?= $spotIsJoined ? '✔ SZCZEGÓŁY / SZATNIA' : ($spotIsPrivate ? '🔒 WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY') ?>
+                                    </a>
                                 </footer>
                             </li>
                         <?php endforeach; ?>

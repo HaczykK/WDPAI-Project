@@ -83,9 +83,11 @@ final class SecurityController extends AppController
 
         $login = trim((string) ($_POST['login'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
+        $rememberMe = (string) ($_POST['remember_me'] ?? '') === '1';
 
         $oldInput = [
             'login' => $login,
+            'remember_me' => $rememberMe,
         ];
 
         $errorMessage = $this->validateLogin($login, $password);
@@ -153,14 +155,14 @@ final class SecurityController extends AppController
                 $code,
                 TwoFactorCodeRepository::CODE_TTL_MINUTES,
             );
-            $this->authService->startPendingTwoFactor($user);
+            $this->authService->startPendingTwoFactor($user, $rememberMe);
 
             $query = $mailSent ? '' : '?mail=failed';
             header('Location: /login/verify' . $query, true, 303);
             exit;
         }
 
-        $this->authService->login($user);
+        $this->authService->login($user, $rememberMe);
 
         header('Location: /home', true, 303);
         exit;
@@ -220,6 +222,7 @@ final class SecurityController extends AppController
         }
 
         if ($action === 'resend') {
+            $rememberMe = $this->authService->isPendingTwoFactorRememberMe();
             $code = $this->twoFactorCodeRepository->createCode(
                 $pendingUserId,
                 TwoFactorCodeRepository::CODE_TTL_MINUTES,
@@ -230,7 +233,7 @@ final class SecurityController extends AppController
                 $code,
                 TwoFactorCodeRepository::CODE_TTL_MINUTES,
             );
-            $this->authService->startPendingTwoFactor($pendingUser);
+            $this->authService->startPendingTwoFactor($pendingUser, $rememberMe);
 
             $query = $mailSent ? '?status=resent' : '?mail=failed';
             header('Location: /login/verify' . $query, true, 303);
@@ -253,8 +256,9 @@ final class SecurityController extends AppController
         $verificationResult = $this->twoFactorCodeRepository->verifyCode($pendingUserId, $normalizedCode);
 
         if ($verificationResult === TwoFactorCodeRepository::RESULT_VALID) {
+            $rememberMe = $this->authService->isPendingTwoFactorRememberMe();
             $this->twoFactorCodeRepository->invalidateAllForUser($pendingUserId);
-            $this->authService->login($pendingUser);
+            $this->authService->login($pendingUser, $rememberMe);
 
             header('Location: /home', true, 303);
             exit;

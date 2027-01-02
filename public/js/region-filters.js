@@ -47,6 +47,16 @@
         return null;
     }
 
+    function renderJoinedBadge(myStatus) {
+        if (myStatus === 'squad') {
+            return '<span class="spot-joined-badge is-squad">✔ W SKŁADZIE</span>';
+        }
+        if (myStatus === 'bench') {
+            return '<span class="spot-joined-badge is-bench">⏳ NA ŁAWCE</span>';
+        }
+        return '';
+    }
+
     function renderFeaturedSpotMarkup(spot) {
         if (!spot) {
             return '';
@@ -56,16 +66,22 @@
             ? spot.slotsMissing
             : Math.max(0, (spot.slotsTotal || 0) - (spot.slotsFilled || 0));
         const isPrivate = Boolean(spot.isPrivate);
+        const isJoined = Boolean(spot.isJoined || spot.myStatus === 'squad' || spot.myStatus === 'bench');
+        const hasLighting = Boolean(spot.hasLighting);
         const alertLabel = missing === 1 ? 'BRAKUJE 1 GRACZA!' : 'SPOT DNIA';
         const searchBlob = (String(spot.title || '') + ' ' + String(spot.address || '') + ' ' + String(spot.description || '')).toLowerCase();
         const facilitySuffix = spot.facilityNote ? ' • ' + escapeHtml(spot.facilityNote) : '';
         const gameId = encodeURIComponent(String(spot.gameId || spot.id || 1));
         const pitchId = encodeURIComponent(String(spot.pitchId || 1));
         const privateBadge = isPrivate ? '<span class="spot-private-badge">🔒 PRYWATNE</span>' : '';
+        const joinedBadge = renderJoinedBadge(spot.myStatus);
+        const lightsBadge = hasLighting ? '<span class="banner-lights-badge">OŚWIETLENIE WŁĄCZONE</span>' : '';
+        const actionIcon = isJoined ? '✔' : (isPrivate ? '🔒' : escapeHtml(spot.sportIcon || '⚽'));
+        const actionLabel = isJoined ? 'SZCZEGÓŁY / SZATNIA' : (isPrivate ? 'WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY');
 
         return (
             '<article' +
-                ' class="region-featured-card' + (isPrivate ? ' is-private' : '') + '"' +
+                ' class="region-featured-card' + (isPrivate ? ' is-private' : '') + (isJoined ? ' is-joined' : '') + '"' +
                 ' data-spot-card' +
                 ' data-spot-id="' + escapeHtml(spot.id) + '"' +
                 ' data-sport="' + escapeHtml(spot.sportKey) + '"' +
@@ -78,6 +94,7 @@
                             '<span>' + alertLabel + '</span>' +
                         '</span>' +
                         privateBadge +
+                        joinedBadge +
                     '</div>' +
                     '<span class="featured-distance">' +
                         '<span aria-hidden="true">🏃</span>' +
@@ -87,7 +104,7 @@
                 '<h2 class="featured-title">' + escapeHtml(spot.title) + '</h2>' +
                 '<p class="featured-address">' + escapeHtml(spot.address) + facilitySuffix + '</p>' +
                 '<div class="featured-pitch-banner" aria-hidden="true">' +
-                    '<span class="banner-lights-badge">OŚWIETLENIE WŁĄCZONE</span>' +
+                    lightsBadge +
                     '<span class="banner-sport-icon">' + escapeHtml(spot.sportIcon || '🏟️') + '</span>' +
                     '<span class="banner-time-badge">START ' + escapeHtml(spot.startTime || '') + '</span>' +
                 '</div>' +
@@ -106,9 +123,9 @@
                     '</div>' +
                 '</div>' +
                 '<div class="featured-actions-row">' +
-                    '<a href="/game/' + gameId + '" class="region-join-btn">' +
-                        '<span aria-hidden="true">' + (isPrivate ? '🔒' : escapeHtml(spot.sportIcon || '⚽')) + '</span>' +
-                        '<span>' + (isPrivate ? 'WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY') + '</span>' +
+                    '<a href="/game/' + gameId + '" class="region-join-btn' + (isJoined ? ' is-joined' : '') + '">' +
+                        '<span aria-hidden="true">' + actionIcon + '</span>' +
+                        '<span>' + actionLabel + '</span>' +
                     '</a>' +
                     '<a href="/game-create?pitch=' + pitchId + '" class="region-create-pitch-link" title="Utwórz nową ustawkę na tym obiekcie">' +
                         '+ NOWA TUTAJ' +
@@ -123,14 +140,17 @@
             ? spot.slotsMissing
             : Math.max(0, (spot.slotsTotal || 0) - (spot.slotsFilled || 0));
         const isPrivate = Boolean(spot.isPrivate);
+        const isJoined = Boolean(spot.isJoined || spot.myStatus === 'squad' || spot.myStatus === 'bench');
         const tone = escapeHtml(spot.badgeTone || 'neutral');
         const searchBlob = (String(spot.title || '') + ' ' + String(spot.address || '') + ' ' + String(spot.description || '')).toLowerCase();
         const gameId = encodeURIComponent(String(spot.gameId || spot.id || 1));
         const privateBadge = isPrivate ? '<span class="spot-private-badge">🔒 PRYWATNE</span>' : '';
+        const joinedBadge = renderJoinedBadge(spot.myStatus);
+        const btnLabel = isJoined ? '✔ SZCZEGÓŁY / SZATNIA' : (isPrivate ? '🔒 WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY');
 
         return (
             '<li' +
-                ' class="region-spot-card' + (isPrivate ? ' is-private' : '') + '"' +
+                ' class="region-spot-card' + (isPrivate ? ' is-private' : '') + (isJoined ? ' is-joined' : '') + '"' +
                 ' data-spot-card' +
                 ' data-spot-id="' + escapeHtml(spot.id) + '"' +
                 ' data-sport="' + escapeHtml(spot.sportKey) + '"' +
@@ -150,6 +170,7 @@
                                 escapeHtml(String(spot.sportLabel || '').toUpperCase()) +
                             '</span>' +
                             privateBadge +
+                            joinedBadge +
                         '</div>' +
                     '</div>' +
                 '</div>' +
@@ -159,7 +180,7 @@
                         '<span>👥 ' + escapeHtml(spot.slotsFilled) + '/' + escapeHtml(spot.slotsTotal) + ' graczy <strong class="spot-open-count">(' + escapeHtml(missing) + ' wolne)</strong></span>' +
                         '<span>💰 Zrzutka: ' + escapeHtml(spot.costLabel || '0 PLN') + '</span>' +
                     '</div>' +
-                    '<a href="/game/' + gameId + '" class="region-spot-join-btn">' + (isPrivate ? '🔒 WEJDŹ NA HASŁO' : 'DOŁĄCZ DO GRY') + '</a>' +
+                    '<a href="/game/' + gameId + '" class="region-spot-join-btn' + (isJoined ? ' is-joined' : '') + '">' + btnLabel + '</a>' +
                 '</footer>' +
             '</li>'
         );

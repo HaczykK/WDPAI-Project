@@ -67,6 +67,48 @@ final class GameParticipantRepository
         return is_array($row) ? GameParticipant::fromRow($row) : null;
     }
 
+    /**
+     * Zwraca mapę [gameId => status ('squad'|'bench')] dla wskazanego gracza i zestawu ustawek.
+     *
+     * @param list<int> $gameIds
+     * @return array<int, string>
+     */
+    public function findUserParticipationMap(int $userId, array $gameIds): array
+    {
+        $normalizedIds = array_values(array_unique(array_filter(
+            array_map(static fn (int $id): int => $id, $gameIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+
+        if ($userId <= 0 || $normalizedIds === []) {
+            return [];
+        }
+
+        $placeholders = [];
+        foreach ($normalizedIds as $index => $gameId) {
+            $placeholders[] = ':g' . $index;
+        }
+
+        $statement = $this->connection->prepare(
+            'SELECT game_id, status
+             FROM game_participants
+             WHERE user_id = :user_id
+               AND game_id IN (' . implode(', ', $placeholders) . ')',
+        );
+        $statement->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        foreach ($normalizedIds as $index => $gameId) {
+            $statement->bindValue(':g' . $index, $gameId, PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        $map = [];
+        foreach ($statement->fetchAll() as $row) {
+            $map[(int) $row['game_id']] = (string) $row['status'];
+        }
+
+        return $map;
+    }
+
     public function countByUserId(int $userId): int
     {
         $statement = $this->connection->prepare(

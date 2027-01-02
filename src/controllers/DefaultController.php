@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\Game;
+use App\Model\GameParticipant;
 use App\Model\Pitch;
 use App\Model\Sticker;
+use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
 use App\Repository\StickerRepository;
-use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -23,9 +24,9 @@ final class DefaultController extends AppController
 
     public function __construct(
         private ?AuthService $authService = null,
-        private ?UserSettingsRepository $userSettingsRepository = null,
         private ?StickerRepository $stickerRepository = null,
         private ?GameRepository $gameRepository = null,
+        private ?GameParticipantRepository $gameParticipantRepository = null,
     ) {
     }
 
@@ -33,20 +34,63 @@ final class DefaultController extends AppController
     {
         if (
             $this->authService === null
-            || $this->userSettingsRepository === null
             || $this->stickerRepository === null
             || $this->gameRepository === null
+            || $this->gameParticipantRepository === null
         ) {
             throw new LogicException('Brak zależności bazodanowych dla widoku /home.');
         }
 
         $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
-        $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
 
         $recentStickers = $this->stickerRepository->findByUserId($userId, 4);
         $totalUserStickers = $this->stickerRepository->countByUserId($userId);
-        $upcomingGameRows = $this->gameRepository->findUpcomingPublic();
+
+        $userGameRows = $this->gameRepository->findForUser($userId);
+        $openPublicRows = $this->gameRepository->findUpcomingPublic(
+            onlyAvailable: true,
+            includePrivate: false,
+        );
+
+        $myGameIds = array_values(array_filter(
+            array_map(
+                static fn (array $row): int => (int) ($row['game']->getId() ?? 0),
+                $userGameRows,
+            ),
+            static fn (int $id): bool => $id > 0,
+        ));
+        $myGameIdLookup = array_fill_keys($myGameIds, true);
+
+        $participationMap = $this->gameParticipantRepository->findUserParticipationMap($userId, $myGameIds);
+
+        $totalMyGamesCount = count($userGameRows);
+        $myGames = array_map(
+            fn (array $row): array => $this->mapGameCard(
+                $row['game'],
+                $row['pitch'],
+                $row['squadCount'],
+                $participationMap[(int) ($row['game']->getId() ?? 0)] ?? null,
+                true,
+            ),
+            array_slice($userGameRows, 0, 3),
+        );
+
+        $recommendedRows = array_values(array_filter(
+            $openPublicRows,
+            static fn (array $row): bool => !isset($myGameIdLookup[(int) ($row['game']->getId() ?? 0)]),
+        ));
+        $totalRecommendedCount = count($recommendedRows);
+        $recommendedGames = array_map(
+            fn (array $row): array => $this->mapGameCard(
+                $row['game'],
+                $row['pitch'],
+                $row['squadCount'],
+                null,
+                false,
+            ),
+            array_slice($recommendedRows, 0, 3),
+        );
 
         $stickers = array_map(
             static fn (Sticker $sticker): array => [
@@ -57,17 +101,11 @@ final class DefaultController extends AppController
             $recentStickers,
         );
 
-        $games = array_map(
-            fn (array $row): array => $this->mapGameCard($row['game'], $row['pitch'], $row['squadCount']),
-            $upcomingGameRows,
-        );
-
         $statusKey = trim((string) ($_GET['status'] ?? ''));
 
         $this->render('home', [
             'pageTitle' => 'DoGrywka - Baza',
             'activeNav' => 'home',
-            'headerSubtitle' => $settings->getCity() . ' • ' . $settings->getDistrict(),
             'statusMessage' => self::STATUS_MESSAGES[$statusKey] ?? null,
             'player' => [
                 'nickname' => $user->getNickname(),
@@ -82,7 +120,10 @@ final class DefaultController extends AppController
             ],
             'stickers' => $stickers,
             'totalUserStickers' => $totalUserStickers,
-            'games' => $games,
+            'myGames' => $myGames,
+            'totalMyGamesCount' => $totalMyGamesCount,
+            'recommendedGames' => $recommendedGames,
+            'totalRecommendedCount' => $totalRecommendedCount,
         ]);
     }
 
@@ -148,8 +189,8 @@ final class DefaultController extends AppController
                         'answer' => 'Obowiązuje obuwie dopasowane do nawierzchni (turfy/halówki bez metalowych korków), poszanowanie sprzętu oraz zostawienie boiska w porządku po zakończeniu rezerwacji.',
                     ],
                     [
-                        'question' => 'Kto widzi moje ustawki prywatne i dane kontaktowe?',
-                        'answer' => 'Ustawki prywatne są ukryte na publicznej mapie Rejonu i widoczne tylko dla zaproszonych osób. Twój numer BLIK służy wyłącznie do rozliczeń zrzutek w ramach aktywnej Szatni.',
+                        'question' => 'Jak działają ustawki prywatne i kto widzi moje dane kontaktowe?',
+                        'answer' => 'Ustawki prywatne są oznaczone na mapie Rejonu kłódką 🔒 PRYWATNE (aby było widać zajęty obiekt i by znajomi mogli je łatwo znaleźć), ale dołączenie wymaga podania hasła dostępu od organizatora. Twój numer BLIK służy wyłącznie do rozliczeń zrzutek w aktywnej Szatni.',
                     ],
                 ],
             ],
@@ -171,11 +212,19 @@ final class DefaultController extends AppController
     /**
      * @return array<string, mixed>
      */
-    private function mapGameCard(Game $game, Pitch $pitch, int $squadCount): array
-    {
+    private function mapGameCard(
+        Game $game,
+        Pitch $pitch,
+        int $squadCount,
+        ?string $myStatus,
+        bool $isMyGame,
+    ): array {
+        $gameId = (int) $game->getId();
         $limit = $game->getPlayersLimit();
         $remaining = max(0, $limit - $squadCount);
         $startsAt = $game->getStartsAtDateTime();
+        $costPerPerson = $game->getCostPerPerson();
+        $isJoined = $isMyGame || $myStatus === GameParticipant::STATUS_SQUAD || $myStatus === GameParticipant::STATUS_BENCH;
 
         $slotsStatus = match (true) {
             $remaining === 0 => 'Komplet',
@@ -183,16 +232,28 @@ final class DefaultController extends AppController
             default => 'Brak ' . $remaining,
         };
 
+        $actionLabel = match (true) {
+            $isMyGame => 'Wejdź do Szatni',
+            $remaining === 0 => 'Zobacz skład',
+            default => 'Dołącz do gry',
+        };
+
         return [
-            'id' => (int) $game->getId(),
+            'id' => $gameId,
             'title' => $game->getTitle(),
             'sportLabel' => $game->getSportLabel(),
+            'isPrivate' => $game->isPrivate(),
             'datetimeAttr' => $startsAt?->format('Y-m-d\TH:i') ?? '',
             'timeLabel' => $this->formatGameTime($startsAt),
             'slotsRatio' => $squadCount . '/' . $limit,
             'slotsStatus' => $slotsStatus,
             'address' => $pitch->getFullAddress(),
-            'actionLabel' => $remaining === 0 ? 'Zobacz skład' : 'Dołącz do gry',
+            'costPerPerson' => $costPerPerson,
+            'costLabel' => $costPerPerson > 0 ? $costPerPerson . ' PLN' : '0 PLN',
+            'myStatus' => $myStatus,
+            'isJoined' => $isJoined,
+            'actionUrl' => $isMyGame ? '/locker-room?game=' . $gameId : '/game/' . $gameId,
+            'actionLabel' => $actionLabel,
         ];
     }
 

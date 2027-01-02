@@ -212,14 +212,14 @@ $routing = new Routing([
             $getGoogleOAuthService(),
         ));
     },
-    RegionController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
+    RegionController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new RegionController(
             $getAuthService(),
-            $getUserRepository(),
             new UserSettingsRepository($connection),
             new GameRepository($connection),
+            new GameParticipantRepository($connection),
         ));
     },
     LockerRoomController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
@@ -295,9 +295,9 @@ $routing->get('/home', DefaultController::class, 'index', static function () use
 
     return $attachCsrf(new DefaultController(
         $getAuthService(),
-        new UserSettingsRepository($connection),
         new StickerRepository($connection),
         new GameRepository($connection),
+        new GameParticipantRepository($connection),
     ));
 });
 $routing->get('/region', RegionController::class, 'show');

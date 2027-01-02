@@ -4,10 +4,6 @@
 <body class="auth-body">
     <!-- Pasek nawigacyjny na ekranie rejestracji -->
     <header class="auth-top-bar">
-        <a href="/home" class="auth-back-mobile" aria-label="Wróć na stronę główną" title="Wróć do bazy">
-            <span aria-hidden="true">←</span>
-        </a>
-
         <div class="auth-brand">
             <a href="/" class="auth-brand-logo">DOGRYWKA</a>
         </div>
@@ -17,10 +13,6 @@
                 <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
             </button>
             <a href="/faq" class="auth-faq-link">POMOC / FAQ</a>
-            <a href="/home" class="auth-btn-back">
-                <span aria-hidden="true">←</span>
-                <span>WRÓĆ DO BAZY</span>
-            </a>
             <a href="/faq" class="auth-help-mobile" aria-label="Pomoc i FAQ" title="Pomoc i FAQ">
                 <span aria-hidden="true">?</span>
             </a>

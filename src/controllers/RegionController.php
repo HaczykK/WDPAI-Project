@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Model\Game;
+use App\Model\GameParticipant;
 use App\Model\Pitch;
-use App\Model\User;
+use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
-use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
 
@@ -19,9 +19,9 @@ final class RegionController extends AppController
 
     public function __construct(
         private AuthService $authService,
-        private UserRepository $userRepository,
         private UserSettingsRepository $userSettingsRepository,
         private GameRepository $gameRepository,
+        private GameParticipantRepository $gameParticipantRepository,
     ) {
     }
 
@@ -30,11 +30,10 @@ final class RegionController extends AppController
         $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
         $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
-        $moderator = $this->userRepository->findFirstByRole(User::ROLE_MODERATOR);
 
         $categories = ['all' => 'Wszystkie'] + Game::SPORT_LABELS;
         $filters = $this->parseFilters($settings->getSearchRadius(), $categories);
-        $dataset = $this->buildRegionDataset($filters);
+        $dataset = $this->buildRegionDataset($filters, $userId);
 
         $this->render('region', [
             'pageTitle' => 'DoGrywka - Rejon',
@@ -45,13 +44,9 @@ final class RegionController extends AppController
                 'level' => $user->getLevel(),
             ],
             'regionMeta' => [
-                'cityShort' => $settings->getCity(),
                 'searchRadius' => $filters['radiusKm'],
-                'city' => $settings->getCity() . ', ' . $settings->getDistrict(),
                 'centerLat' => $filters['originLat'],
                 'centerLng' => $filters['originLng'],
-                'lighting' => 'Włączone (do 22:30)',
-                'moderator' => ($moderator?->getNickname() ?? 'Mlody_Koks') . ' (On-Duty)',
                 'totalSpotsCount' => $dataset['totalSpotsCount'],
                 'playersInGameCount' => $dataset['playersInGameCount'],
             ],
@@ -82,7 +77,7 @@ final class RegionController extends AppController
         $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
         $categories = ['all' => 'Wszystkie'] + Game::SPORT_LABELS;
         $filters = $this->parseFilters($settings->getSearchRadius(), $categories);
-        $dataset = $this->buildRegionDataset($filters);
+        $dataset = $this->buildRegionDataset($filters, $userId);
 
         $this->json([
             'ok' => true,
@@ -179,7 +174,7 @@ final class RegionController extends AppController
      *     playersInGameCount: int
      * }
      */
-    private function buildRegionDataset(array $filters): array
+    private function buildRegionDataset(array $filters, int $userId): array
     {
         $originLat = $filters['originLat'];
         $originLng = $filters['originLng'];
@@ -194,6 +189,15 @@ final class RegionController extends AppController
             includePrivate: true,
         );
 
+        $gameIds = array_values(array_filter(
+            array_map(
+                static fn (array $row): int => (int) ($row['game']->getId() ?? 0),
+                $baseRows,
+            ),
+            static fn (int $id): bool => $id > 0,
+        ));
+        $participationMap = $this->gameParticipantRepository->findUserParticipationMap($userId, $gameIds);
+
         $baseSpots = array_map(
             fn (array $row): array => $this->mapGameRowToSpot(
                 $row['game'],
@@ -201,6 +205,7 @@ final class RegionController extends AppController
                 $row['squadCount'],
                 $originLat,
                 $originLng,
+                $participationMap[(int) ($row['game']->getId() ?? 0)] ?? null,
             ),
             $baseRows,
         );
@@ -305,12 +310,14 @@ final class RegionController extends AppController
         int $squadCount,
         float $originLat,
         float $originLng,
+        ?string $myStatus,
     ): array {
         $sportKey = $game->getSportKey();
         $slotsTotal = $game->getPlayersLimit();
         $missing = max(0, $slotsTotal - $squadCount);
         $costPerPerson = $game->getCostPerPerson();
         $startsAt = $game->getStartsAtDateTime();
+        $isJoined = $myStatus === GameParticipant::STATUS_SQUAD || $myStatus === GameParticipant::STATUS_BENCH;
         $distanceMeters = $this->calculateDistanceMeters(
             $originLat,
             $originLng,
@@ -337,6 +344,9 @@ final class RegionController extends AppController
             'isFeatured' => $game->isFeatured(),
             'visibility' => $game->getVisibility(),
             'isPrivate' => $game->isPrivate(),
+            'hasLighting' => $pitch->hasLighting(),
+            'myStatus' => $myStatus,
+            'isJoined' => $isJoined,
             'sportKey' => $sportKey,
             'sportLabel' => $game->getSportLabel(),
             'sportIcon' => $this->sportIconFor($sportKey),
