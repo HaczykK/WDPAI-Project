@@ -51,6 +51,7 @@
                 <a href="/home" class="create-close-btn" aria-label="Zamknij kreator" title="Anuluj">
                     <span aria-hidden="true">✕</span>
                 </a>
+                <?php require __DIR__ . '/components/notifications-bell.html.php'; ?>
                 <a href="/settings" class="header-btn create-desktop-only" aria-label="Ustawienia" title="Ustawienia">
                     <span>⚙️</span>
                 </a>

@@ -10,7 +10,9 @@ use App\Model\Pitch;
 use App\Model\User;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
+use App\Repository\NotificationRepository;
 use App\Service\AuthService;
+use App\Service\MailerService;
 
 final class LockerRoomController extends AppController
 {
@@ -35,6 +37,8 @@ final class LockerRoomController extends AppController
         private AuthService $authService,
         private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
+        private ?NotificationRepository $notificationRepository = null,
+        private ?MailerService $mailerService = null,
     ) {
     }
 
@@ -148,11 +152,17 @@ final class LockerRoomController extends AppController
                 exit;
             }
 
+            $participantUserId = (int) $rawParticipantId;
+            $isPaidNow = $rawPaid === '1';
             $updated = $this->gameParticipantRepository->markPaid(
                 gameId: $gameId,
-                userId: (int) $rawParticipantId,
-                isPaid: $rawPaid === '1',
+                userId: $participantUserId,
+                isPaid: $isPaidNow,
             );
+
+            if ($updated && $isPaidNow && $participantUserId !== (int) $user->getId()) {
+                $this->notifyPaymentConfirmed($game, $participantUserId);
+            }
 
             $query = $updated ? 'status=payment_updated' : 'error=participant_not_found';
             header('Location: /locker-room?game=' . $gameId . '&' . $query, true, 303);
@@ -173,7 +183,10 @@ final class LockerRoomController extends AppController
                 exit;
             }
 
-            $this->gameParticipantRepository->leaveGame($gameId, $userId);
+            $leaveResult = $this->gameParticipantRepository->leaveGameWithPromotion($gameId, $userId);
+            if ($leaveResult['promotedUserId'] !== null) {
+                $this->notifyBenchPromoted($game, $leaveResult['promotedUserId']);
+            }
             header('Location: /locker-room?status=left_game', true, 303);
             exit;
         }
@@ -277,6 +290,10 @@ final class LockerRoomController extends AppController
             return;
         }
 
+        if ($isPaid && $participantUserId !== (int) $user->getId()) {
+            $this->notifyPaymentConfirmed($game, $participantUserId);
+        }
+
         $participants = $this->gameParticipantRepository->findByGameId($gameId);
         $summary = $this->computeFinanceSummary($game, $participants);
 
@@ -308,6 +325,189 @@ final class LockerRoomController extends AppController
             'participant' => $updatedParticipant,
             'summary' => $summary,
         ]);
+    }
+
+    /**
+     * Endpoint JSON (POST /api/locker-room/remind) do wysyłania prawdziwych przypomnień
+     * o zaległej zrzutce BLIK (dzwonek powiadomień + e-mail przez MailerService).
+     */
+    public function apiRemindUnpaid(): void
+    {
+        $user = $this->requireApiUser($this->authService);
+        if ($user === null) {
+            return;
+        }
+
+        if (!$this->requireValidApiCsrf()) {
+            return;
+        }
+
+        $payload = $this->readJsonBody();
+        if ($payload === null) {
+            $this->jsonError('Nieprawidłowy format danych JSON.', 400, 'invalid_json');
+            return;
+        }
+
+        $gameId = $this->parsePositiveInt($payload['game_id'] ?? null);
+        $targetUserId = $this->parsePositiveInt($payload['participant_user_id'] ?? null);
+        $remindAll = !empty($payload['all']);
+
+        if ($gameId === null || (!$remindAll && $targetUserId === null)) {
+            $this->jsonError(
+                'Podaj game_id oraz participant_user_id lub all=true.',
+                422,
+                'validation_error',
+            );
+            return;
+        }
+
+        $details = $this->gameRepository->findDetailsById($gameId);
+        if ($details === null) {
+            $this->jsonError('Nie znaleziono wskazanej szatni.', 404, 'game_not_found');
+            return;
+        }
+
+        $game = $details['game'];
+        if (!$user->canManageGame($game->getOrganizerId())) {
+            $this->jsonError(
+                'Tylko organizator tej ustawki lub moderator rejonu może wysyłać przypomnienia o zrzutce.',
+                403,
+                'forbidden',
+            );
+            return;
+        }
+
+        $costPerPerson = $game->getCostPerPerson();
+        if ($costPerPerson <= 0) {
+            $this->jsonError(
+                'Ta ustawka jest bezpłatna i nie ma zrzutki do rozliczenia.',
+                422,
+                'free_game',
+            );
+            return;
+        }
+
+        $targets = $this->gameParticipantRepository->findUnpaidSquadMembersWithSettings(
+            $gameId,
+            $remindAll ? null : $targetUserId,
+        );
+
+        if ($targets === []) {
+            $this->jsonError(
+                $remindAll
+                    ? 'Wszyscy gracze w składzie są już rozliczeni.'
+                    : 'Ten gracz ma już potwierdzoną wpłatę lub nie należy do składu.',
+                409,
+                'nothing_to_remind',
+            );
+            return;
+        }
+
+        $organizer = $details['organizer'];
+        $organizerBlik = $details['organizerBlik'] ?? 'Do uzgodnienia w Szatni';
+        $notifiedCount = 0;
+        $emailedCount = 0;
+        $skippedOptOutCount = 0;
+
+        foreach ($targets as $target) {
+            if (!$target['notifyBlikPings']) {
+                $skippedOptOutCount++;
+                continue;
+            }
+
+            if ($this->notificationRepository !== null) {
+                $this->notificationRepository->create(
+                    userId: $target['userId'],
+                    category: NotificationRepository::CATEGORY_BLIK,
+                    title: 'Przypomnienie o zrzutce (' . $costPerPerson . ' PLN) 💳',
+                    body: $game->getTitle() . ' • BLIK: ' . $organizerBlik . ' (' . $organizer->getNickname() . ')',
+                    linkUrl: '/locker-room?game=' . $gameId,
+                );
+            }
+            $notifiedCount++;
+
+            if ($this->mailerService !== null) {
+                $sent = $this->mailerService->sendBlikReminderEmail(
+                    toEmail: $target['email'],
+                    nickname: $target['nickname'],
+                    gameId: $gameId,
+                    gameTitle: $game->getTitle(),
+                    costPerPerson: $costPerPerson,
+                    organizerNickname: $organizer->getNickname(),
+                    organizerBlik: $organizerBlik,
+                );
+                if ($sent) {
+                    $emailedCount++;
+                }
+            }
+        }
+
+        if ($notifiedCount === 0 && $skippedOptOutCount > 0) {
+            $this->json([
+                'ok' => true,
+                'notifiedCount' => 0,
+                'emailedCount' => 0,
+                'skippedOptOutCount' => $skippedOptOutCount,
+                'message' => $remindAll
+                    ? 'Żaden z nieopłaconych graczy nie ma włączonych przypomnień BLIK w Ustawieniach.'
+                    : 'Ten gracz ma wyłączone przypomnienia o zrzutkach BLIK w Ustawieniach.',
+            ]);
+            return;
+        }
+
+        $message = $notifiedCount === 1
+            ? 'Wysłano przypomnienie o zrzutce BLIK (dzwonek' . ($emailedCount > 0 ? ' + e-mail' : '') . ').'
+            : sprintf(
+                'Wysłano przypomnienie BLIK do %d graczy (dzwonek%s)%s.',
+                $notifiedCount,
+                $emailedCount > 0 ? ' + ' . $emailedCount . ' e-mail' : '',
+                $skippedOptOutCount > 0 ? ', pominięto ' . $skippedOptOutCount . ' (wyłączone w ustawieniach)' : '',
+            );
+
+        $this->json([
+            'ok' => true,
+            'notifiedCount' => $notifiedCount,
+            'emailedCount' => $emailedCount,
+            'skippedOptOutCount' => $skippedOptOutCount,
+            'message' => $message,
+        ]);
+    }
+
+    private function notifyPaymentConfirmed(Game $game, int $participantUserId): void
+    {
+        if ($this->notificationRepository === null) {
+            return;
+        }
+
+        $costPerPerson = $game->getCostPerPerson();
+        $gameId = (int) $game->getId();
+        $this->notificationRepository->create(
+            userId: $participantUserId,
+            category: NotificationRepository::CATEGORY_BLIK,
+            title: 'Wpłata BLIK potwierdzona ✔',
+            body: sprintf(
+                '%s • Rozliczono zrzutkę (%d PLN). Do zobaczenia na boisku!',
+                $game->getTitle(),
+                $costPerPerson,
+            ),
+            linkUrl: '/locker-room?game=' . $gameId,
+        );
+    }
+
+    private function notifyBenchPromoted(Game $game, int $promotedUserId): void
+    {
+        if ($this->notificationRepository === null) {
+            return;
+        }
+
+        $gameId = (int) $game->getId();
+        $this->notificationRepository->create(
+            userId: $promotedUserId,
+            category: NotificationRepository::CATEGORY_SQUAD,
+            title: 'Wskoczyłeś z ławki do składu! 🎉',
+            body: $game->getTitle() . ' • Zwolniło się miejsce i jesteś już w głównym składzie.',
+            linkUrl: '/locker-room?game=' . $gameId,
+        );
     }
 
     /**

@@ -97,6 +97,7 @@ use App\Controller\DefaultController;
 use App\Controller\GameController;
 use App\Controller\LockerRoomController;
 use App\Controller\ModerationController;
+use App\Controller\NotificationController;
 use App\Controller\ProfileController;
 use App\Controller\RegionController;
 use App\Controller\SecurityController;
@@ -105,6 +106,7 @@ use App\Database;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
 use App\Repository\LoginAttemptRepository;
+use App\Repository\NotificationRepository;
 use App\Repository\PasswordResetRepository;
 use App\Repository\PitchRepository;
 use App\Repository\StickerRepository;
@@ -222,13 +224,23 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         ));
     },
-    LockerRoomController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+    LockerRoomController::class => static function () use ($getConnection, $getAuthService, $getMailerService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new LockerRoomController(
             $getAuthService(),
             new GameRepository($connection),
             new GameParticipantRepository($connection),
+            new NotificationRepository($connection),
+            $getMailerService(),
+        ));
+    },
+    NotificationController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+        $connection = $getConnection();
+
+        return $attachCsrf(new NotificationController(
+            $getAuthService(),
+            new NotificationRepository($connection),
         ));
     },
     ProfileController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $getAvatarUploadService, $attachCsrf): AppController {
@@ -262,6 +274,7 @@ $routing = new Routing([
             new PitchRepository($connection),
             new GameRepository($connection),
             new GameParticipantRepository($connection),
+            new NotificationRepository($connection),
         ));
     },
     ModerationController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
@@ -304,6 +317,9 @@ $routing->get('/api/games', RegionController::class, 'apiGames');
 $routing->get('/locker-room', LockerRoomController::class, 'show');
 $routing->post('/locker-room', LockerRoomController::class, 'handleAction');
 $routing->post('/api/locker-room/payment', LockerRoomController::class, 'apiTogglePayment');
+$routing->post('/api/locker-room/remind', LockerRoomController::class, 'apiRemindUnpaid');
+$routing->get('/api/notifications', NotificationController::class, 'index');
+$routing->post('/api/notifications/read', NotificationController::class, 'markRead');
 $routing->get('/profile', ProfileController::class, 'show');
 $routing->post('/profile', ProfileController::class, 'update');
 $routing->get('/settings', SettingsController::class, 'show');

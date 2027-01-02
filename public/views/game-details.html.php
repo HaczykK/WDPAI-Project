@@ -43,6 +43,7 @@
                     <span aria-hidden="true">←</span>
                     <span>Wróć do bazy</span>
                 </a>
+                <?php require __DIR__ . '/components/notifications-bell.html.php'; ?>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
                     <span>⚙️</span>
                 </a>

@@ -56,6 +56,7 @@ final class SettingsController extends AppController
 
         $formSettings = [
             'notify_match_alarm' => (string) ($_POST['notify_match_alarm'] ?? '') === '1',
+            'notify_blik_pings' => (string) ($_POST['notify_blik_pings'] ?? '') === '1',
             'search_radius' => $searchRadius,
             'visibility' => trim((string) ($_POST['visibility'] ?? '')),
             'blik_number' => trim((string) ($_POST['blik_number'] ?? '')),
@@ -83,7 +84,7 @@ final class SettingsController extends AppController
             blikNumber: $formSettings['blik_number'] !== '' ? $formSettings['blik_number'] : null,
             notifyAssistant: $existingSettings->isNotifyAssistant(),
             notifyMatchAlarm: $formSettings['notify_match_alarm'],
-            notifyBlikPings: $existingSettings->isNotifyBlikPings(),
+            notifyBlikPings: $formSettings['notify_blik_pings'],
         );
 
         $this->userSettingsRepository->save($updatedSettings);
@@ -130,6 +131,7 @@ final class SettingsController extends AppController
     {
         return [
             'notify_match_alarm' => $settings->isNotifyMatchAlarm(),
+            'notify_blik_pings' => $settings->isNotifyBlikPings(),
             'search_radius' => $settings->getSearchRadius(),
             'visibility' => $settings->getProfileVisibility(),
             'blik_number' => $settings->getBlikNumber() ?? '',

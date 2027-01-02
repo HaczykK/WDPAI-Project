@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Repository\GameParticipantRepository;
 use App\Repository\LoginAttemptRepository;
+use App\Repository\NotificationRepository;
 use App\Repository\PasswordResetRepository;
 use App\Repository\TwoFactorCodeRepository;
 use DateTimeImmutable;
@@ -14,7 +15,7 @@ use DateTimeZone;
 /**
  * Serwis cyklicznych zadań porządkowych i powiadomień (CRON):
  * - usuwanie wygasłych tokenów resetu hasła, kodów 2FA i starych wpisów login_attempts,
- * - idempotentna wysyłka przypomnień meczowych (2h przed startem) przez MailerService.
+ * - idempotentna wysyłka przypomnień meczowych (2h przed startem) przez MailerService oraz dzwonek powiadomień.
  */
 final class CronTaskService
 {
@@ -24,6 +25,7 @@ final class CronTaskService
         private LoginAttemptRepository $loginAttemptRepository,
         private GameParticipantRepository $gameParticipantRepository,
         private MailerService $mailerService,
+        private ?NotificationRepository $notificationRepository = null,
     ) {
     }
 
@@ -66,6 +68,15 @@ final class CronTaskService
 
             if ($sent) {
                 $this->gameParticipantRepository->markReminderSent($item['participantId']);
+                if ($this->notificationRepository !== null) {
+                    $this->notificationRepository->create(
+                        userId: $item['userId'],
+                        category: NotificationRepository::CATEGORY_ALARM,
+                        title: 'Zbiórka za mniej niż 2h! ⏰',
+                        body: $item['gameTitle'] . ' • ' . $startsAtLabel . ' • ' . $item['pitchName'],
+                        linkUrl: '/locker-room?game=' . $item['gameId'],
+                    );
+                }
                 $remindersSent++;
             } else {
                 $remindersFailed++;

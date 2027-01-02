@@ -32,6 +32,7 @@
                 <span class="header-subtitle profile-league-subtitle">ROLA: <?= htmlspecialchars(mb_strtoupper($roleLabel), ENT_QUOTES, 'UTF-8') ?></span>
             </div>
             <div class="header-actions">
+                <?php require __DIR__ . '/components/notifications-bell.html.php'; ?>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
                     <span>⚙️</span>
                 </a>

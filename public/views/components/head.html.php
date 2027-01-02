@@ -5,6 +5,8 @@ $loadLeaflet = !empty($includeLeaflet);
 $metaCsrfToken = is_string($csrfToken ?? null) ? trim($csrfToken) : '';
 $styleFile = dirname(__DIR__, 2) . '/css/style.css';
 $styleVersion = is_file($styleFile) ? (int) filemtime($styleFile) : 1;
+$notificationsJsFile = dirname(__DIR__, 2) . '/js/notifications.js';
+$notificationsJsVersion = is_file($notificationsJsFile) ? (int) filemtime($notificationsJsFile) : 1;
 ?>
 <head>
     <meta charset="UTF-8">
@@ -30,4 +32,5 @@ $styleVersion = is_file($styleFile) ? (int) filemtime($styleFile) : 1;
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <?php endif; ?>
     <link rel="stylesheet" href="/css/style.css?v=<?= $styleVersion ?>">
+    <script src="/js/notifications.js?v=<?= $notificationsJsVersion ?>" defer></script>
 </head>

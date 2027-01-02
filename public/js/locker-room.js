@@ -1,6 +1,7 @@
 /**
  * Obsługa interakcji w Szatni (/locker-room):
  * - kopiowanie numeru telefonu BLIK do schowka,
+ * - wysyłanie prawdziwych przypomnień o zrzutce BLIK (dzwonek + Mailpit) przez POST /api/locker-room/remind,
  * - asynchroniczne rozliczanie wpłat BLIK przez fetch() (POST /api/locker-room/payment)
  *   bez przeładowywania strony, ze stanem ładowania, obsługą błędów HTTP i aktualizacją DOM.
  */
@@ -155,6 +156,20 @@
             unpaidNoteEl.textContent = unpaidCount > 0 ? 'Czekamy' : 'Czysto';
             unpaidNoteEl.classList.toggle('is-alert', unpaidCount > 0);
         }
+
+        const remindAllBtn = document.getElementById('locker-ping-all-btn');
+        const remindAllLabel = document.getElementById('locker-ping-all-label');
+        if (remindAllBtn) {
+            remindAllBtn.hidden = unpaidCount === 0;
+            if (unpaidCount > 0 && remindAllBtn.disabled) {
+                remindAllBtn.disabled = false;
+                remindAllBtn.innerHTML =
+                    '<span aria-hidden="true">🔔</span>' +
+                    '<span id="locker-ping-all-label">PRZYPOMNIJ DŁUŻNIKOM (' + unpaidCount + ')</span>';
+            } else if (remindAllLabel) {
+                remindAllLabel.textContent = 'PRZYPOMNIJ DŁUŻNIKOM (' + unpaidCount + ')';
+            }
+        }
     }
 
     function updateParticipantRowDom(form, participant) {
@@ -175,6 +190,15 @@
                 statusBadge.textContent = participant.statusLabel || (isPaid ? 'OPŁACONE' : 'CZEKA');
                 statusBadge.classList.toggle('is-paid', isPaid);
                 statusBadge.classList.toggle('is-waiting', !isPaid);
+            }
+
+            const remindBtn = row.querySelector('[data-remind-user]');
+            if (remindBtn) {
+                remindBtn.hidden = isPaid;
+                if (!isPaid && remindBtn.disabled) {
+                    remindBtn.disabled = false;
+                    remindBtn.innerHTML = '<span aria-hidden="true">🔔</span><span>PRZYPOMNIJ</span>';
+                }
             }
         }
 
@@ -288,13 +312,115 @@
         });
     }
 
+    function sendBlikReminder(button, payload, doneLabel) {
+        if (button.getAttribute('data-submitting') === '1') {
+            return;
+        }
+
+        const previousHtml = button.innerHTML;
+        button.setAttribute('data-submitting', '1');
+        button.disabled = true;
+        button.classList.add('is-loading');
+        button.innerHTML = '<span class="loading-spinner" aria-hidden="true"></span><span>WYSYŁANIE...</span>';
+
+        window.fetch('/api/locker-room/remind', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-Token': getCsrfToken(null),
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify(payload),
+        })
+            .then(function (response) {
+                return response.text().then(function (rawText) {
+                    let data = null;
+                    try {
+                        data = rawText ? JSON.parse(rawText) : null;
+                    } catch (err) {
+                        data = null;
+                    }
+
+                    if (!response.ok) {
+                        const msg = (data && data.error)
+                            ? data.error
+                            : 'Nie udało się wysłać przypomnienia (HTTP ' + response.status + ').';
+                        throw new Error(msg);
+                    }
+
+                    return data;
+                });
+            })
+            .then(function (data) {
+                showAsyncAlert(
+                    (data && data.message) || 'Wysłano przypomnienie o zrzutce BLIK.',
+                    false
+                );
+                button.innerHTML = '<span aria-hidden="true">✔</span><span>' + doneLabel + '</span>';
+            })
+            .catch(function (error) {
+                button.disabled = false;
+                button.innerHTML = previousHtml;
+                showAsyncAlert(
+                    (error && error.message) || 'Błąd połączenia z serwerem. Spróbuj ponownie.',
+                    true
+                );
+            })
+            .finally(function () {
+                button.removeAttribute('data-submitting');
+                button.classList.remove('is-loading');
+            });
+    }
+
+    function initRemindButtons() {
+        if (typeof window.fetch !== 'function') {
+            return;
+        }
+
+        document.querySelectorAll('[data-remind-user]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                const gameId = parseInt(button.getAttribute('data-game-id') || '0', 10);
+                const userId = parseInt(button.getAttribute('data-remind-user') || '0', 10);
+                if (gameId <= 0 || userId <= 0) {
+                    return;
+                }
+
+                sendBlikReminder(
+                    button,
+                    { game_id: gameId, participant_user_id: userId },
+                    'WYSŁANO'
+                );
+            });
+        });
+
+        const remindAllBtn = document.querySelector('[data-remind-all]');
+        if (remindAllBtn) {
+            remindAllBtn.addEventListener('click', function () {
+                const gameId = parseInt(remindAllBtn.getAttribute('data-game-id') || '0', 10);
+                if (gameId <= 0) {
+                    return;
+                }
+
+                sendBlikReminder(
+                    remindAllBtn,
+                    { game_id: gameId, all: true },
+                    'PRZYPOMNIANO'
+                );
+            });
+        }
+    }
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
             initCopyButtons();
+            initRemindButtons();
             initAsyncPaymentForms();
         });
     } else {
         initCopyButtons();
+        initRemindButtons();
         initAsyncPaymentForms();
     }
 })();

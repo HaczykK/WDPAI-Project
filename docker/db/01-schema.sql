@@ -199,6 +199,21 @@ CREATE INDEX IF NOT EXISTS two_factor_codes_user_idx
 CREATE INDEX IF NOT EXISTS two_factor_codes_expires_idx
     ON two_factor_codes (expires_at);
 
+-- Powiadomienia w aplikacji (dzwonek w nagłówku: zrzutki BLIK, skład, alarmy meczowe, vlepki)
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    category VARCHAR(30) NOT NULL DEFAULT 'INFO',
+    title VARCHAR(140) NOT NULL,
+    body VARCHAR(280) NOT NULL,
+    link_url VARCHAR(255) NULL,
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS notifications_user_unread_idx
+    ON notifications (user_id, is_read, created_at DESC);
+
 -- Funkcja wyzwalacza automatycznie aktualizująca updated_at przy każdej modyfikacji rekordu
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$

@@ -248,6 +248,16 @@ final class GameParticipantRepository
      */
     public function leaveGame(int $gameId, int $userId): bool
     {
+        return $this->leaveGameWithPromotion($gameId, $userId)['removed'];
+    }
+
+    /**
+     * Wypisuje gracza z ustawki i zwraca ID ewentualnego gracza awansowanego z ławki do składu.
+     *
+     * @return array{removed: bool, promotedUserId: ?int}
+     */
+    public function leaveGameWithPromotion(int $gameId, int $userId): array
+    {
         $ownsTransaction = !$this->connection->inTransaction();
         if ($ownsTransaction) {
             $this->connection->beginTransaction();
@@ -269,18 +279,19 @@ final class GameParticipantRepository
                     $this->connection->commit();
                 }
 
-                return false;
+                return ['removed' => false, 'promotedUserId' => null];
             }
 
+            $promotedUserId = null;
             if ($deletedStatus === GameParticipant::STATUS_SQUAD) {
-                $this->promoteFirstBenchPlayer($gameId);
+                $promotedUserId = $this->promoteFirstBenchPlayer($gameId);
             }
 
             if ($ownsTransaction) {
                 $this->connection->commit();
             }
 
-            return true;
+            return ['removed' => true, 'promotedUserId' => $promotedUserId];
         } catch (\Throwable $exception) {
             if ($ownsTransaction && $this->connection->inTransaction()) {
                 $this->connection->rollBack();
@@ -288,6 +299,57 @@ final class GameParticipantRepository
 
             throw $exception;
         }
+    }
+
+    /**
+     * Zwraca nieopłaconych uczestników w składzie ustawki wraz z ich e-mailem i preferencją notify_blik_pings.
+     *
+     * @return list<array{
+     *     userId: int,
+     *     nickname: string,
+     *     email: string,
+     *     notifyBlikPings: bool
+     * }>
+     */
+    public function findUnpaidSquadMembersWithSettings(int $gameId, ?int $onlyUserId = null): array
+    {
+        $sql = "SELECT
+                    u.id AS user_id,
+                    u.nickname,
+                    u.email,
+                    COALESCE(us.notify_blik_pings, TRUE) AS notify_blik_pings
+                FROM game_participants gp
+                INNER JOIN users u ON u.id = gp.user_id
+                LEFT JOIN user_settings us ON us.user_id = u.id
+                WHERE gp.game_id = :game_id
+                  AND gp.status = 'squad'
+                  AND gp.is_paid = FALSE
+                  AND u.is_banned = FALSE";
+
+        if ($onlyUserId !== null && $onlyUserId > 0) {
+            $sql .= ' AND gp.user_id = :only_user_id';
+        }
+
+        $sql .= ' ORDER BY gp.joined_at ASC, gp.id ASC';
+
+        $statement = $this->connection->prepare($sql);
+        $statement->bindValue(':game_id', $gameId, PDO::PARAM_INT);
+        if ($onlyUserId !== null && $onlyUserId > 0) {
+            $statement->bindValue(':only_user_id', $onlyUserId, PDO::PARAM_INT);
+        }
+        $statement->execute();
+
+        $results = [];
+        foreach ($statement->fetchAll() as $row) {
+            $results[] = [
+                'userId' => (int) $row['user_id'],
+                'nickname' => (string) $row['nickname'],
+                'email' => (string) $row['email'],
+                'notifyBlikPings' => (bool) ($row['notify_blik_pings'] ?? true),
+            ];
+        }
+
+        return $results;
     }
 
     public function markPaid(int $gameId, int $userId, bool $isPaid = true): bool
@@ -311,6 +373,7 @@ final class GameParticipantRepository
      *
      * @return list<array{
      *     participantId: int,
+     *     userId: int,
      *     gameId: int,
      *     gameTitle: string,
      *     startsAt: string,
@@ -329,6 +392,7 @@ final class GameParticipantRepository
         $statement = $this->connection->prepare(
             "SELECT
                  gp.id AS participant_id,
+                 gp.user_id,
                  gp.is_paid,
                  g.id AS game_id,
                  g.title AS game_title,
@@ -371,6 +435,7 @@ final class GameParticipantRepository
 
             $results[] = [
                 'participantId' => (int) $row['participant_id'],
+                'userId' => (int) $row['user_id'],
                 'gameId' => (int) $row['game_id'],
                 'gameTitle' => (string) $row['game_title'],
                 'startsAt' => (string) $row['starts_at'],
@@ -399,7 +464,7 @@ final class GameParticipantRepository
         return $statement->rowCount() > 0;
     }
 
-    private function promoteFirstBenchPlayer(int $gameId): void
+    private function promoteFirstBenchPlayer(int $gameId): ?int
     {
         $promoteStatement = $this->connection->prepare(
             "UPDATE game_participants
@@ -410,9 +475,14 @@ final class GameParticipantRepository
                  WHERE game_id = :game_id AND status = 'bench'
                  ORDER BY joined_at ASC, id ASC
                  LIMIT 1
-             )",
+             )
+             RETURNING user_id",
         );
         $promoteStatement->bindValue(':game_id', $gameId, PDO::PARAM_INT);
         $promoteStatement->execute();
+
+        $promotedUserId = $promoteStatement->fetchColumn();
+
+        return $promotedUserId !== false ? (int) $promotedUserId : null;
     }
 }

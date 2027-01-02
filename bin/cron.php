@@ -14,6 +14,7 @@ require_once dirname(__DIR__) . '/vendor/autoload.php';
 use App\Database;
 use App\Repository\GameParticipantRepository;
 use App\Repository\LoginAttemptRepository;
+use App\Repository\NotificationRepository;
 use App\Repository\PasswordResetRepository;
 use App\Repository\TwoFactorCodeRepository;
 use App\Service\CronTaskService;
@@ -49,6 +50,7 @@ try {
         new LoginAttemptRepository($connection),
         new GameParticipantRepository($connection),
         new MailerService(),
+        new NotificationRepository($connection),
     );
 
     $summary = $cronService->runAll(reminderWindowHours: 2, auditRetentionDays: 30);

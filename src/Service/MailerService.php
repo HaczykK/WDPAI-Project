@@ -308,6 +308,63 @@ final class MailerService
         );
     }
 
+    public function sendBlikReminderEmail(
+        string $toEmail,
+        string $nickname,
+        int $gameId,
+        string $gameTitle,
+        int $costPerPerson,
+        string $organizerNickname,
+        string $organizerBlik,
+    ): bool {
+        $safeNick = htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8');
+        $safeTitle = htmlspecialchars($gameTitle, ENT_QUOTES, 'UTF-8');
+        $safeOrganizer = htmlspecialchars($organizerNickname, ENT_QUOTES, 'UTF-8');
+        $safeBlik = htmlspecialchars($organizerBlik, ENT_QUOTES, 'UTF-8');
+        $lockerUrl = $this->appUrl . '/locker-room?game=' . $gameId;
+        $safeLockerUrl = htmlspecialchars($lockerUrl, ENT_QUOTES, 'UTF-8');
+
+        $htmlContent = <<<HTML
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Siema <strong>{$safeNick}</strong>! Organizator <strong>{$safeOrganizer}</strong> przypomina o rozliczeniu zrzutki na obiekt:
+            </p>
+            <div style="margin:18px 0;padding:16px 18px;background:#0f141e;border:1px solid #2b364d;border-radius:10px;">
+                <p style="margin:0 0 6px;font-size:16px;font-weight:700;color:#ffffff;">{$safeTitle}</p>
+                <p style="margin:0 0 4px;font-size:14px;color:#d1d5db;">💰 Kwota zrzutki: <strong style="color:#f59e0b;">{$costPerPerson} PLN</strong></p>
+                <p style="margin:0;font-size:14px;color:#d1d5db;">📱 Numer BLIK organizatora: <strong style="color:#ffffff;">{$safeBlik}</strong></p>
+            </div>
+            <p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#d1d5db;">
+                Po wykonaniu przelewu organizator potwierdzi Twoją wpłatę w Szatni.
+            </p>
+            <p style="margin:22px 0;">
+                <a href="{$safeLockerUrl}" style="display:inline-block;background:#ff2a5f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
+                    Otwórz Szatnię ustawki →
+                </a>
+            </p>
+        HTML;
+
+        $htmlBody = $this->wrapHtmlTemplate(
+            heading: 'Przypomnienie o zrzutce BLIK (' . $costPerPerson . ' PLN)',
+            contentHtml: $htmlContent,
+            footerNote: 'Przypomnienia o zrzutkach BLIK możesz wyłączyć w Ustawieniach konta.',
+        );
+
+        $textBody = "Siema {$nickname}!\n\n"
+            . "Organizator {$organizerNickname} przypomina o rozliczeniu zrzutki za ustawkę: {$gameTitle}.\n"
+            . "Kwota: {$costPerPerson} PLN\n"
+            . "Numer BLIK: {$organizerBlik}\n\n"
+            . "Otwórz Szatnię: {$lockerUrl}\n\n"
+            . "DoGrywka";
+
+        return $this->send(
+            toEmail: $toEmail,
+            toName: $nickname,
+            subject: 'DoGrywka — Przypomnienie o zrzutce BLIK (' . $costPerPerson . ' PLN): ' . $gameTitle,
+            htmlBody: $htmlBody,
+            textBody: $textBody,
+        );
+    }
+
     public function wrapHtmlTemplate(string $heading, string $contentHtml, string $footerNote = ''): string
     {
         $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');

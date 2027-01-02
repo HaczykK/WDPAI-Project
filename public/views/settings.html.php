@@ -14,6 +14,7 @@
 
         $settingsData = $settings ?? [];
         $notifyMatchAlarm = !empty($settingsData['notify_match_alarm']);
+        $notifyBlikPings = !isset($settingsData['notify_blik_pings']) || !empty($settingsData['notify_blik_pings']);
         $searchRadius = (int) ($settingsData['search_radius'] ?? 3);
         $visibility = (string) ($settingsData['visibility'] ?? 'public');
         $blikNumber = (string) ($settingsData['blik_number'] ?? '');
@@ -36,6 +37,7 @@
                     <span class="live-status-dot" aria-hidden="true"></span>
                     <span>TWOJE ZAPISY: <?= $liveMatches ?></span>
                 </span>
+                <?php require __DIR__ . '/components/notifications-bell.html.php'; ?>
                 <a href="/profile" class="settings-profile-btn" aria-label="Przejdź do profilu" title="Twój profil">
                     <span aria-hidden="true">👤</span>
                 </a>
@@ -83,21 +85,21 @@
         <form method="POST" action="/settings" class="settings-form" novalidate>
             <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="settings-sections-grid">
-                <!-- Sekcja 1: Powiadomienia e-mail -->
+                <!-- Sekcja 1: Powiadomienia -->
                 <section class="settings-card settings-card-notifications" aria-labelledby="settings-notifications-title">
                     <header class="settings-card-header">
                         <h3 id="settings-notifications-title" class="settings-card-title">
-                            <span class="settings-title-icon" aria-hidden="true">✉️</span>
-                            <span>POWIADOMIENIA E-MAIL</span>
+                            <span class="settings-title-icon" aria-hidden="true">🔔</span>
+                            <span>POWIADOMIENIA</span>
                         </h3>
-                        <span class="settings-card-tag">PRZYPOMNIENIA</span>
+                        <span class="settings-card-tag">DZWONEK &amp; E-MAIL</span>
                     </header>
 
                     <div class="settings-rows-list">
                         <div class="settings-row settings-toggle-row">
                             <label for="notify-match-alarm" class="settings-row-info">
                                 <span class="settings-row-title">Alarm meczowy (2h przed startem)</span>
-                                <span class="settings-row-desc">Automatyczny e-mail przypominający o nadchodzącej ustawce, adresie obiektu i zrzutce</span>
+                                <span class="settings-row-desc">Automatyczny e-mail i powiadomienie w aplikacji przed nadchodzącą ustawką</span>
                             </label>
                             <label class="toggle-switch">
                                 <input
@@ -107,6 +109,24 @@
                                     value="1"
                                     class="toggle-input"
                                     <?= $notifyMatchAlarm ? 'checked' : '' ?>
+                                >
+                                <span class="toggle-slider" aria-hidden="true"></span>
+                            </label>
+                        </div>
+
+                        <div class="settings-row settings-toggle-row">
+                            <label for="notify-blik-pings" class="settings-row-info">
+                                <span class="settings-row-title">Przypomnienia o zrzutkach BLIK</span>
+                                <span class="settings-row-desc">Powiadomienie w dzwonku i na e-mail, gdy organizator przypomni o zaległej zrzutce</span>
+                            </label>
+                            <label class="toggle-switch">
+                                <input
+                                    type="checkbox"
+                                    id="notify-blik-pings"
+                                    name="notify_blik_pings"
+                                    value="1"
+                                    class="toggle-input"
+                                    <?= $notifyBlikPings ? 'checked' : '' ?>
                                 >
                                 <span class="toggle-slider" aria-hidden="true"></span>
                             </label>

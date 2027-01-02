@@ -39,6 +39,7 @@
                 <span class="header-subtitle locker-subtitle">SZATNIA // SKŁAD I SKŁADKI</span>
             </div>
             <div class="header-actions">
+                <?php require __DIR__ . '/components/notifications-bell.html.php'; ?>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
                     <span>⚙️</span>
                 </a>
@@ -218,6 +219,20 @@
                                 <?php endif; ?>
                             </p>
                         </div>
+
+                        <?php if ($canManage && $costPerPerson > 0): ?>
+                            <button
+                                type="button"
+                                id="locker-ping-all-btn"
+                                class="locker-ping-all-btn"
+                                data-remind-all
+                                data-game-id="<?= $activeGameId ?>"
+                                <?= $unpaidCount === 0 ? 'hidden' : '' ?>
+                            >
+                                <span aria-hidden="true">🔔</span>
+                                <span id="locker-ping-all-label">PRZYPOMNIJ DŁUŻNIKOM (<?= $unpaidCount ?>)</span>
+                            </button>
+                        <?php endif; ?>
                     </header>
 
                     <div class="locker-squad-columns" aria-hidden="true">
@@ -270,6 +285,16 @@
                                 <div class="squad-action-cell">
                                     <?php if ($showPaymentToggle): ?>
                                         <div class="squad-manage-actions">
+                                            <button
+                                                type="button"
+                                                class="locker-ping-btn"
+                                                data-remind-user="<?= $memberUserId ?>"
+                                                data-game-id="<?= $activeGameId ?>"
+                                                <?= $isPaid ? 'hidden' : '' ?>
+                                            >
+                                                <span aria-hidden="true">🔔</span>
+                                                <span>PRZYPOMNIJ</span>
+                                            </button>
                                             <form method="POST" action="/locker-room" class="locker-payment-form" data-async-payment-form>
                                                 <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="game_id" value="<?= $activeGameId ?>">

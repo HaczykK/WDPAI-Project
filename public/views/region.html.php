@@ -36,6 +36,7 @@
             </div>
 
             <div class="header-actions">
+                <?php require __DIR__ . '/components/notifications-bell.html.php'; ?>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia" title="Ustawienia">
                     <span>⚙️</span>
                 </a>

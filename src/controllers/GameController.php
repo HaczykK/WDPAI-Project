@@ -10,6 +10,7 @@ use App\Model\Pitch;
 use App\Model\User;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
+use App\Repository\NotificationRepository;
 use App\Repository\PitchRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
@@ -41,6 +42,7 @@ final class GameController extends AppController
         private PitchRepository $pitchRepository,
         private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
+        private ?NotificationRepository $notificationRepository = null,
     ) {
     }
 
@@ -391,8 +393,11 @@ final class GameController extends AppController
                 exit;
             }
 
-            $removed = $this->gameParticipantRepository->leaveGame($id, $userId);
-            $redirectQuery = $removed ? 'status=left' : 'error=not_joined';
+            $leaveResult = $this->gameParticipantRepository->leaveGameWithPromotion($id, $userId);
+            if ($leaveResult['promotedUserId'] !== null) {
+                $this->notifyBenchPromoted($game, $leaveResult['promotedUserId']);
+            }
+            $redirectQuery = $leaveResult['removed'] ? 'status=left' : 'error=not_joined';
 
             header('Location: /game/' . $id . '?' . $redirectQuery, true, 303);
             exit;
@@ -473,10 +478,14 @@ final class GameController extends AppController
                 return;
             }
 
-            $removed = $this->gameParticipantRepository->leaveGame($id, $userId);
-            if (!$removed) {
+            $leaveResult = $this->gameParticipantRepository->leaveGameWithPromotion($id, $userId);
+            if (!$leaveResult['removed']) {
                 $this->jsonError(self::ERROR_STATUS_MESSAGES['not_joined'], 409, 'not_joined');
                 return;
+            }
+
+            if ($leaveResult['promotedUserId'] !== null) {
+                $this->notifyBenchPromoted($game, $leaveResult['promotedUserId']);
             }
 
             $statusKey = 'left';
@@ -619,6 +628,22 @@ final class GameController extends AppController
             'canManage' => $canManage,
             'isModeratorAction' => $isModeratorAction,
         ];
+    }
+
+    private function notifyBenchPromoted(Game $game, int $promotedUserId): void
+    {
+        if ($this->notificationRepository === null) {
+            return;
+        }
+
+        $gameId = (int) $game->getId();
+        $this->notificationRepository->create(
+            userId: $promotedUserId,
+            category: NotificationRepository::CATEGORY_SQUAD,
+            title: 'Wskoczyłeś z ławki do składu! 🎉',
+            body: $game->getTitle() . ' • Zwolniło się miejsce i jesteś już w głównym składzie.',
+            linkUrl: '/locker-room?game=' . $gameId,
+        );
     }
 
     private function getLeaveBlockErrorCode(Game $game, GameParticipant $participant): ?string
