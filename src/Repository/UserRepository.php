@@ -285,6 +285,21 @@ final class UserRepository
         return $statement->rowCount() > 0;
     }
 
+    public function updateAvatarPath(int $userId, ?string $avatarPath): bool
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE users
+             SET avatar_path = :avatar_path,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = :id',
+        );
+        $statement->bindValue(':avatar_path', $avatarPath, $avatarPath === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $statement->bindValue(':id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
     public function updatePasswordHash(int $userId, string $passwordHash): bool
     {
         $statement = $this->connection->prepare(

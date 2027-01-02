@@ -113,6 +113,7 @@ use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Routing;
 use App\Service\AuthService;
+use App\Service\AvatarUploadService;
 use App\Service\CsrfService;
 use App\Service\GoogleOAuthService;
 use App\Service\MailerService;
@@ -181,6 +182,13 @@ $getGoogleOAuthService = static function () use (&$googleOAuthService): GoogleOA
     return $googleOAuthService;
 };
 
+$avatarUploadService = null;
+$getAvatarUploadService = static function () use (&$avatarUploadService): AvatarUploadService {
+    $avatarUploadService ??= new AvatarUploadService(__DIR__ . '/uploads/avatars');
+
+    return $avatarUploadService;
+};
+
 $attachCsrf = static function (AppController $controller) use ($getCsrfService): AppController {
     $controller->setCsrfService($getCsrfService());
 
@@ -224,7 +232,7 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         ));
     },
-    ProfileController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {
+    ProfileController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $getAvatarUploadService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new ProfileController(
@@ -233,6 +241,7 @@ $routing = new Routing([
             new UserSettingsRepository($connection),
             new StickerRepository($connection),
             new GameParticipantRepository($connection),
+            $getAvatarUploadService(),
         ));
     },
     SettingsController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {

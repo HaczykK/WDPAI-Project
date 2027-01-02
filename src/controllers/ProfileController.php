@@ -11,6 +11,7 @@ use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
+use App\Service\AvatarUploadService;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDOException;
@@ -27,6 +28,7 @@ final class ProfileController extends AppController
         private UserSettingsRepository $userSettingsRepository,
         private StickerRepository $stickerRepository,
         private GameParticipantRepository $gameParticipantRepository,
+        private AvatarUploadService $avatarUploadService,
     ) {
     }
 
@@ -58,6 +60,7 @@ final class ProfileController extends AppController
 
         $nickname = trim((string) ($_POST['nickname'] ?? ''));
         $bio = trim((string) ($_POST['bio'] ?? ''));
+        $removeAvatar = (string) ($_POST['remove_avatar'] ?? '') === '1';
 
         $editForm = [
             'nickname' => $nickname,
@@ -71,6 +74,7 @@ final class ProfileController extends AppController
         }
 
         if ($errorMessage !== null) {
+            http_response_code(422);
             $this->renderProfile(
                 user: $user,
                 editOpen: true,
@@ -80,14 +84,49 @@ final class ProfileController extends AppController
             return;
         }
 
+        $uploadedFile = is_array($_FILES['avatar'] ?? null) ? $_FILES['avatar'] : null;
+        $hasNewUpload = $uploadedFile !== null
+            && (int) ($uploadedFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+        $newAvatarPath = null;
+
+        if ($hasNewUpload) {
+            $uploadResult = $this->avatarUploadService->storeUploadedAvatar(
+                $uploadedFile,
+                $user->getAvatarPath(),
+            );
+            if ($uploadResult['error'] !== null) {
+                http_response_code(422);
+                $this->renderProfile(
+                    user: $user,
+                    editOpen: true,
+                    editForm: $editForm,
+                    errorMessage: $uploadResult['error'],
+                );
+                return;
+            }
+            $newAvatarPath = $uploadResult['path'];
+        }
+
         try {
             $this->userRepository->updateProfile(
                 userId: $userId,
                 nickname: $nickname,
                 bio: $bio !== '' ? $bio : null,
             );
+
+            if ($newAvatarPath !== null) {
+                $this->userRepository->updateAvatarPath($userId, $newAvatarPath);
+            } elseif ($removeAvatar && $user->getAvatarPath() !== null) {
+                $this->avatarUploadService->deleteAvatar($user->getAvatarPath());
+                $this->userRepository->updateAvatarPath($userId, null);
+            }
         } catch (PDOException $exception) {
+            if ($newAvatarPath !== null) {
+                $this->avatarUploadService->deleteAvatar($newAvatarPath);
+            }
+
             if ($exception->getCode() === '23505') {
+                http_response_code(409);
                 $this->renderProfile(
                     user: $user,
                     editOpen: true,
@@ -136,6 +175,7 @@ final class ProfileController extends AppController
 
         $player = [
             'nickname' => $user->getNickname(),
+            'avatarPath' => $user->getAvatarPath(),
             'rank' => $user->getRankTitle(),
             'roleLabel' => $user->getRoleLabel(),
             'isModerator' => $user->isModerator(),
