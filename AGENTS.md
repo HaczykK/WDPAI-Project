@@ -6,22 +6,24 @@ Ten plik jest przewodnikiem dla agentow AI pracujacych w tym repozytorium. Przed
 
 To edukacyjna aplikacja webowa „DoGrywka” (organizacja lokalnych ustawek sportowych, rezerwacji boisk/orlikow oraz zrzutek na obiekty) napisana w czystym PHP 8.3. Korzysta z lekkiej, samodzielnie zaimplementowanej architektury MVC, bez frameworka PHP. Aplikacja dziala w kontenerach Nginx, PHP-FPM i PostgreSQL uruchamianych przez Docker Compose.
 
-Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna przez `AuthService`, zapisem/odczytem w PostgreSQL, wzorcem PRG `303` z whitelista kodow `?status=`/`?error=`, kontrola rol `player`/`moderator`, wlasnoscia ustawki `organizer_id`, dynamiczna walidacja JS oraz asynchronicznym `fetch()` JSON API `GET`/`POST`; jedynie `/forgot-password` czeka jeszcze na wysylke maila przez Mailpit w Etapie 6):
+Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna przez `AuthService`, ochrona CSRF przez `CsrfService`, audytem i rate-limitingiem `429` w `login_attempts`, 2FA kodem e-mail, Google OAuth 2.0, bezpiecznym uploadem avatara, wysylka SMTP przez PHPMailer/Mailpit, zadaniem CRON, zapisem/odczytem w PostgreSQL, wzorcem PRG `303` z whitelista kodow `?status=`/`?error=`, kontrola rol `player`/`moderator`, wlasnoscia ustawki `organizer_id`, prywatnymi lobby na haslo, dynamiczna walidacja JS oraz asynchronicznym `fetch()` JSON API `GET`/`POST`):
 
-- `/` oraz `/login` (`GET`, `POST`) – logowanie z `password_verify()`, dynamiczna walidacja JS (`auth-login.js`), sesja i blokada zbanowanych kont (`SecurityController::login`),
-- `/logout` (`POST`) – wylogowanie, czyszczenie sesji i przekierowanie PRG (`SecurityController::logout`),
-- `/register` (`GET`, `POST`) – rejestracja z `password_hash()`, dynamiczna walidacja JS + wskaznik sily hasla (`auth-register.js`), domyslnymi `user_settings` i powitalna vlepka `#01` w transakcji (`SecurityController::register`),
-- `/forgot-password` (`GET`, `POST`) – formularz odzyskiwania hasla z walidacja adresu e-mail (`SecurityController::forgotPassword`),
-- `/home` (`GET`) – strona glowna / baza zalogowanego gracza z vlepkami i lista ustawek (`DefaultController::index`),
-- `/region` (`GET`) oraz `/api/games` (`GET` JSON) – wyszukiwarka spotow, panel dodatkowych filtrow (`0 PLN`, wolne miejsca, promien radaru z `/settings`), filtry dyscyplin, mobilne zakladki `MAPA`/`LISTA`, interaktywna mapa OpenStreetMap/Leaflet z okregiem radaru i geolokalizacja oraz asynchroniczne odswiezanie przez `fetch()` (`RegionController::show`, `apiGames`),
-- `/locker-room` (`GET`, `POST`) oraz `/api/locker-room/payment` (`POST` JSON) – szatnia aktywnych ustawek gracza (przelacznik gierek, zrzutka BLIK, asynchroniczne rozliczanie wplat przez organizatora ustawki lub moderatora przez `fetch()`, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`, `apiTogglePayment`),
-- `/profile` (`GET`, `POST`) – profil gracza, edycja nicku i notatki ze skladu (`bio`) oraz Sciana Slaw z vlepkami (`ProfileController::show`, `update`),
-- `/settings` (`GET`, `POST`) – preferencje uzytkownika, suwak zasiegu i numer BLIK (`SettingsController::show`, `update`),
-- `/game-create` (`GET`, `POST`) – kreator nowej ustawki z dynamiczna walidacja JS, auto-kalkulatorem zrzutki, mini-mapa Leaflet i geokodowaniem adresu Nominatim (`GameController::create`, `store`),
-- `/game/{id}` (`GET`), `/game/{id}/join` (`POST`), `/api/games/{id}/join` (`POST` JSON) oraz `/game/{id}/delete` (`POST`) – szczegoly ustawki, sklad, asynchroniczne dolaczanie/wypisywanie przez `fetch()` oraz odwolywanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `apiJoin`, `delete`),
+- `/` oraz `/login` (`GET`, `POST`) – logowanie z `password_verify()`, CSRF, limitem prob (`429` + audyt `login_attempts`), blokada zbanowanych kont, obsluga 2FA i dynamiczna walidacja JS (`auth-login.js`) (`SecurityController::login`),
+- `/login/verify` (`GET`, `POST`) – weryfikacja jednorazowego 6-cyfrowego kodu 2FA wysylanego na e-mail (stan posredni `pending_2fa_user_id`, limit 5 prob, ponowna wysylka) (`SecurityController::verifyTwoFactor`),
+- `/auth/google` oraz `/auth/google/callback` (`GET`) – logowanie i automatyczna rejestracja przez Google OAuth 2.0 (z losowym jednorazowym `state` i weryfikacja `email_verified`) (`SecurityController::googleRedirect`, `googleCallback`),
+- `/logout` (`POST`) – wylogowanie chronione CSRF, czyszczenie sesji i przekierowanie PRG (`SecurityController::logout`),
+- `/register` (`GET`, `POST`) – rejestracja z walidacja zlozonosci hasla (`422`/`409`), CSRF, `password_hash()`, dynamiczna walidacja JS + wskaznik sily hasla (`auth-register.js`), domyslnymi `user_settings`, powitalna vlepka `#01` w transakcji i mailem powitalnym przez Mailpit (`SecurityController::register`),
+- `/forgot-password` oraz `/reset-password` (`GET`, `POST`) – dzialajacy reset hasla z jednorazowym tokenem (hash SHA-256 w `password_reset_tokens`, waznosc 30 min) wysylanym przez Mailpit (`SecurityController::forgotPassword`, `resetPassword`),
+- `/home` (`GET`) – strona glowna / baza zalogowanego gracza z avatarem, vlepkami i lista ustawek (`DefaultController::index`),
+- `/region` (`GET`) oraz `/api/games` (`GET` JSON) – wyszukiwarka spotow, prywatne lobby z odznaka `🔒 PRYWATNE`, panel dodatkowych filtrow (`0 PLN`, wolne miejsca, promien radaru z `/settings`), filtry dyscyplin, mobilne zakladki `MAPA`/`LISTA`, interaktywna mapa OpenStreetMap/Leaflet z okregiem radaru i geolokalizacja oraz asynchroniczne odswiezanie przez `fetch()` (`RegionController::show`, `apiGames`),
+- `/locker-room` (`GET`, `POST`) oraz `/api/locker-room/payment` (`POST` JSON) – szatnia aktywnych ustawek gracza (przelacznik gierek z nazwami ustawek, zrzutka BLIK, asynchroniczne rozliczanie wplat z `X-CSRF-Token` przez organizatora lub moderatora przez `fetch()`, lista skladu, lawka rezerwowych, regulamin) (`LockerRoomController::show`, `handleAction`, `apiTogglePayment`),
+- `/profile` (`GET`, `POST`) – profil gracza, edycja nicku, notatki ze skladu (`bio`), bezpieczny upload/usuwanie zdjecia profilowego (`AvatarUploadService`, MIME `finfo`, limit 2 MB) oraz Sciana Slaw z vlepkami (`ProfileController::show`, `update`),
+- `/settings` (`GET`, `POST`) – preferencje uzytkownika, suwak zasiegu, numer BLIK i przelacznik weryfikacji dwuetapowej 2FA e-mail (`SettingsController::show`, `update`),
+- `/game-create` (`GET`, `POST`) – kreator nowej ustawki (w tym prywatnego lobby z haslem `join_code_hash`) z dynamiczna walidacja JS, auto-kalkulatorem zrzutki, mini-mapa Leaflet z geokodowaniem i reverse-geocodingiem Nominatim (`GameController::create`, `store`),
+- `/game/{id}` (`GET`), `/game/{id}/join` (`POST`), `/api/games/{id}/join` (`POST` JSON) oraz `/game/{id}/delete` (`POST`) – szczegoly ustawki, sklad, weryfikacja hasla dla prywatnych lobby (organizator i moderator omijaja), przycisk kopiowania linku zaproszenia, asynchroniczne dolaczanie/wypisywanie z `X-CSRF-Token` przez `fetch()` oraz odwolywanie/usuwanie przez organizatora ustawki lub moderatora (`GameController::show`, `join`, `apiJoin`, `delete`),
 - `/moderation` (`GET`, `POST`) – panel moderatora rejonu (dostepny wylacznie dla roli `moderator`, dla pozostalych `403 Forbidden`): przeglad i usuwanie wszystkich ustawek (w tym prywatnych), nadawanie roli moderatora oraz banowanie/odbanowywanie kont (`ModerationController::index`, `handleAction`),
 - `/faq` (`GET`) – publiczna strona pomocy, zasad fair-play i regulaminu boiska (`DefaultController::faq`),
-- odpowiedzi `403` (`AppController::renderForbidden`, `forbidden.html.php`), `404` (`DefaultController::notFound`, `not-found.html.php`) oraz odpowiedzi JSON API (`AppController::json`, `jsonError`, `readJsonBody`, `requireApiUser`).
+- odpowiedzi `403` (`AppController::renderForbidden`, `forbidden.html.php`), `404` (`DefaultController::notFound`, `not-found.html.php`), `500` (globalny `set_exception_handler` w `public/index.php` -> `server-error.html.php` lub `500` JSON dla `/api/*`) oraz odpowiedzi JSON API (`AppController::json`, `jsonError`, `readJsonBody`, `requireApiUser`, `requireValidApiCsrf`).
 
 ## Stack technologiczny
 
@@ -30,7 +32,8 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna pr
 - Nginx jako serwer HTTP (reverse proxy i serwowanie plikow statycznych)
 - PHP-FPM (Alpine) do wykonywania kodu PHP
 - PostgreSQL 16 jako relacyjna baza danych (docelowo przez PDO `pdo_pgsql`)
-- Docker oraz Docker Compose (uslugi: `server`, `php`, `db`, `mailpit`, `pgadmin-wdpai`, `ollama`)
+- Docker oraz Docker Compose (uslugi: `server`, `php`, `cron`, `db`, `mailpit`, `pgadmin-wdpai`)
+- PHPMailer (`phpmailer/phpmailer`) do wysylki wiadomosci e-mail SMTP (lokalnie przez Mailpit)
 - HTML5 i CSS3 bez frameworka UI (wlasny design system, dark/light mode, mobile-first, zmienne CSS w `:root` i `html[data-theme="dark"]`, Flexbox, CSS Grid)
 - Czysty JavaScript (ES6+) + lekka biblioteka **Leaflet.js (1.9.4)** z darmowymi kafelkami **OpenStreetMap** i geokodowaniem **Nominatim** wylacznie do obslugi map (`region-map.js`, `game-create-map.js`)
 
@@ -38,25 +41,30 @@ Aktualnie aplikacja obsluguje nastepujace trasy (z pelna autentykacja sesyjna pr
 
 ```text
 .
+├── bin/
+│   └── cron.php               # idempotentny skrypt CLI CRON (czyszczenie + przypomnienia meczowe)
 ├── docker/
-│   ├── db/                    # obraz PostgreSQL, 01-schema.sql i 02-seed.sql
-│   ├── nginx/                 # obraz i konfiguracja Nginx (nginx.conf)
-│   └── php/                   # obraz PHP-FPM (rozszerzenia: pdo_pgsql, gd itp.)
+│   ├── db/                    # obraz PostgreSQL, 01-schema.sql (tabele, wyzwalacze, widok) i 02-seed.sql
+│   ├── nginx/                 # obraz i konfiguracja Nginx (nginx.conf z blokada PHP w /uploads/)
+│   └── php/                   # obraz PHP-FPM, entrypoint.sh i crontab
 ├── public/                    # jedyny publicznie dostepny katalog (document root)
-│   ├── css/style.css          # globalne style, zmienne motywów i RWD
+│   ├── css/style.css          # globalne style, zmienne motywow i RWD
 │   ├── js/                    # skrypty frontendowe (theme.js, auth-login.js, auth-register.js, settings.js, locker-room.js, game-details.js, region-map.js, region-filters.js, game-create.js, game-create-map.js)
-│   ├── index.php              # front controller i definicje tras
-│   └── views/                 # szablony widokow (*.html.php) oraz components/nav.html.php
+│   ├── uploads/avatars/       # przeslane zdjecia profilowe (ignorowane przez Git poza .gitkeep)
+│   ├── index.php              # front controller, handler 500, wymuszenie HTTPS i definicje tras
+│   └── views/                 # szablony widokow (*.html.php) oraz components/ (head, flash-alerts, nav)
 ├── src/
 │   ├── controllers/           # kontrolery (AppController, DefaultController, GameController, LockerRoomController, ModerationController, ProfileController, RegionController, SecurityController, SettingsController)
 │   ├── Model/                 # modele domenowe (Game, GameParticipant, Pitch, Sticker, User, UserSettings)
-│   ├── Repository/            # repozytoria PDO (GameRepository, GameParticipantRepository, PitchRepository, StickerRepository, UserRepository, UserSettingsRepository)
-│   ├── Service/               # serwisy aplikacyjne (AuthService - sesja PHP, odczyt zalogowanego gracza, ochrona tras)
+│   ├── Repository/            # repozytoria PDO (Game, GameParticipant, LoginAttempt, PasswordReset, Pitch, Sticker, TwoFactorCode, User, UserSettings)
+│   ├── Service/               # serwisy aplikacyjne (AuthService, AvatarUploadService, CronTaskService, CsrfService, GoogleOAuthService, MailerService)
 │   ├── Database.php           # konektor PDO (App\Database::connect) dla PostgreSQL
 │   └── Routing.php            # rejestracja i obsluga tras (z leniwymi fabrykami DI)
-├── .env                       # konfiguracja zmiennych srodowiskowych i portow
-├── composer.json              # konfiguracja autoloadingu PSR-4
-├── docker-compose.yaml        # definicje kontenerow i uslug
+├── storage/logs/              # logi wykonania CRON (cron.log ignorowany przez Git)
+├── .env                       # lokalna konfiguracja zmiennych srodowiskowych i sekretow (w .gitignore)
+├── .env.example               # bezpieczny szablon zmiennych srodowiskowych bez sekretow
+├── composer.json              # konfiguracja autoloadingu PSR-4 i PHPMailer
+├── docker-compose.yaml        # definicje kontenerow i uslug (server, php, cron, db, mailpit, pgadmin-wdpai)
 └── readme.md                  # dokumentacja projektu
 ```
 
@@ -185,31 +193,29 @@ Wszystkie glowne widoki (RWD Mobile/Desktop, motyw Dark/Light, WCAG), mapy Leafl
      - `POST /api/locker-room/payment` (`LockerRoomController::apiTogglePayment` + `locker-room.js`) do asynchronicznego rozliczania wplat BLIK przez organizatora lub moderatora,
      - `POST /api/games/{id}/join` (`GameController::apiJoin` + `game-details.js`) do asynchronicznego dolaczania i wypisywania ze skladu/lawki w `/game/{id}`,
    - usprawnienia UX w `/region`: klikniecie pina zostaje na mapie z otwartym popupem i linkiem „Szczegoly / Dolacz” (bez scrollowania strony w dol), rozwijany panel filtrow przy wyszukiwarce (`0 PLN`, wolne miejsca, promien radaru + „Wyczysc filtry”), przelacznik zakladek `MAPA` / `LISTA` i wieksza mapa na telefonie, okrag radaru `L.circle` zgodny z `/settings` oraz zapamietywanie pozycji GPS w `sessionStorage`.
-6. **Bezpieczenstwo (25/25 Security Bingo), prywatne lobby z haslem, 2FA, Google OAuth, uslugi dodatkowe i porzadki architektoniczne *(kolejny etap)*:**
-   - **Prywatne lobby (`visibility = 'private'`) na mapie + haslo/kod dostepu *(ustalone z uzytkownikiem na poczatek Etapu 6)*:**
-     - dodanie kolumny `join_code_hash` w tabeli `games` (`docker/db/01-schema.sql` + instrukcja `ALTER TABLE` dla istniejacej bazy), aktualizacja modelu `Game` i `GameRepository`,
-     - pole hasla/kodu w `/game-create` po wyborze „Zamkniete lobby” (walidacja JS + backend, zapis wylacznie jako hash `password_hash()`, nigdy plaintext),
-     - wyswietlanie zamknietych ustawek na mapie i liscie `/region` z wyraznym oznaczeniem `🔒 PRYWATNE` (aby bylo widac zajete boisko i by znajomi mogli znalezc ustawke na mapie),
-     - weryfikacja hasla przez `password_verify()` przy dolaczaniu w `/game/{id}` (zarowno PRG `POST /game/{id}/join`, jak i JSON `POST /api/games/{id}/join`; organizator i moderator omijaja wymog hasla) oraz przycisk „Kopiuj link zaproszenia” na `/game/{id}`,
+6. **Bezpieczenstwo (25/25 Security Bingo), prywatne lobby z haslem, 2FA, Google OAuth, uslugi dodatkowe i porzadki architektoniczne *(ukonczone)*:**
+   - **Prywatne lobby (`visibility = 'private'`) na mapie + haslo/kod dostepu:**
+     - kolumna `join_code_hash` w `games` (z hashem `password_hash()`), przykladowa prywatna ustawka w `02-seed.sql`, pole hasla w `/game-create` z walidacja JS + reverse geocoding klikniec na mini-mapie, odznaka `🔒 PRYWATNE` na mapie i liscie `/region`, weryfikacja `password_verify()` w `/game/{id}` (PRG i JSON; organizator i moderator omijaja), przycisk „Kopiuj link zaproszenia” oraz tytuly ustawek z `🔒` w przelaczniku `/locker-room`,
    - **Pelne Security Bingo (25/25) i wyzwalacz/widok SQL:**
-     - tokeny CSRF we wszystkich formularzach `POST` (w tym `/login`, `/register`, B2/C2) oraz zadaniach `fetch()` `POST` (`/api/...`),
-     - limit prob logowania z blokada czasowa (np. 5 nieudanych prob / 15 min -> HTTP `429`, A4) polaczony z logowaniem nieudanych prob logowania do audytu (login, IP, czas, powod — bez hasel!, E5) w tabeli `login_attempts`,
-     - brak stack trace / surowych bledow na produkcji (E4): globalny `set_exception_handler` w `public/index.php`, przyjazny widok `500` (oraz `500` JSON dla `/api/...`), `display_errors = Off` przy `APP_ENV=production`,
-     - uzupelnienia walidacji i danych: `UserRepository` jako wspoldzielona instancja / singleton w DI (D1), gorne limity dlugosci wejscia (`email`/`login` <= 254, `password` <= 128, D2), walidacja zlozonosci hasla po stronie serwera (min. 8 znakow + mala/wielka litera + cyfra, B4), minimalny zestaw kolumn usera z bazy — niepobieranie `password_hash` w zapytaniach list/ustawek poza logowaniem (C5), sensowne kody HTTP (`400`/`401`/`422`/`429`) rowniez przy bledach formularzy auth (A5), wsparcie `X-Forwarded-Proto` dla flagi cookie `Secure` (D3) oraz wymuszenie HTTPS na `/login` i `/register` przez `APP_FORCE_HTTPS=true` na produkcji (E1),
-     - dedykowany wyzwalacz lub widok SQL w `docker/db/01-schema.sql`,
-   - **Wysylka e-maili (SMTP / PHPMailer + Mailpit) oraz dwustopniowe logowanie (2FA kodem e-mail):**
-     - konfiguracja SMTP w `.env` i podglad w Mailpit (`http://localhost:8025`), mail powitalny po rejestracji oraz dzialajacy reset hasla w `/forgot-password` (jednorazowy token z czasem wygasniecia),
-     - opcjonalne **2FA kodem 6-cyfrowym na e-mail** wlaczone przelacznikiem w `/settings` (kolumna np. `two_factor_enabled` + tabela kodow z hashem kodu, czasem wygasniecia 10 min i limitem prob; po `/login` tymczasowy stan `pending_2fa_user_id` bez pelnego zalogowania, weryfikacja na `/login/verify`, uniewaznienie kodu i `session_regenerate_id(true)`),
+     - `CsrfService` + tokeny `_csrf_token` / `X-CSRF-Token` we wszystkich 16 formularzach `POST` i 13 akcjach `POST` (B2/C2),
+     - tabela audytu `login_attempts` i `LoginAttemptRepository` z blokada czasowa 5 prob / 15 min -> HTTP `429` + `Retry-After` (bez logowania hasel, A4/E5),
+     - serwerowa walidacja zlozonosci hasla (min. 8 znakow + `a-z`, `A-Z`, `0-9`, B4), limity dlugosci (`<= 254` / `<= 128`, D2) i kody HTTP auth (`401`/`403`/`409`/`422`/`429`, A5),
+     - minimalne kolumny usera bez `password_hash` poza logowaniem (C5), wspoldzielona instancja `UserRepository` w DI (D1), obsluga `X-Forwarded-Proto` dla cookie `Secure` (D3) oraz wymuszenie HTTPS przy `APP_FORCE_HTTPS=true` (E1),
+     - globalny `set_exception_handler` + `register_shutdown_function`, widok `server-error.html.php` (`500` HTML oraz `500` JSON dla `/api/*`), `display_errors = Off` przy `APP_ENV=production` (E4),
+     - wyzwalacz `set_updated_at()` dla `users`, `user_settings`, `games` oraz widok SQL `v_upcoming_games_summary` w `docker/db/01-schema.sql`,
+   - **Wysylka e-maili (PHPMailer + Mailpit) oraz dwustopniowe logowanie (2FA kodem e-mail):**
+     - `MailerService` (SMTP Mailpit `mailpit:1025` / produkcyjne SMTP TLS), mail powitalny po rejestracji z kontrolowana obsluga awarii (`mail=sent`/`mail=failed`),
+     - dzialajacy reset hasla `/forgot-password` -> `/reset-password` (tabela `password_reset_tokens` z hashem SHA-256, waznosc 30 min, `PasswordResetRepository`),
+     - opcjonalne 2FA kodem 6-cyfrowym na e-mail (`users.two_factor_enabled`, `two_factor_codes`, `TwoFactorCodeRepository`, przelacznik w `/settings`, stan posredni `pending_2fa_user_id` i weryfikacja na `/login/verify`),
    - **Logowanie przez Google (OAuth 2.0) + usuniecie przycisku Apple:**
-     - usuniecie nieaktywnego przycisku Apple z `login.html.php` i `register.html.php`,
-     - prawdziwy przeplyw Google OAuth 2.0 (`GET /auth/google` z losowym `state` w sesji -> `GET /auth/google/callback`, kolumna `google_id` w `users`, konfiguracja `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` w `.env`, automatyczne logowanie lub rejestracja z domyslnymi ustawieniami i powitalna vlepka `#01`),
+     - usuniety przycisk Apple z `login.html.php` i `register.html.php`, `users.google_id`, `GoogleOAuthService`, trasy `/auth/google` i `/auth/google/callback` z jednorazowym `state` w sesji i weryfikacja `email_verified`,
    - **Bezpieczny upload zdjecia profilowego:**
-     - walidacja rozmiaru, rzeczywistego MIME (`finfo`) i rozszerzenia, unikalna nazwa pliku, zapis w dedykowanym katalogu uploadow, sciezka wzgledna w `users.avatar_path` i wyswietlanie avatara w profilu/naglowku,
+     - `AvatarUploadService` (limit 2 MB, rzeczywisty MIME `finfo`, `getimagesize()`, losowa nazwa pliku w `public/uploads/avatars/`, bezpieczne usuwanie starego pliku), blokada wykonywania `.php` w `/uploads/` w `docker/nginx/nginx.conf`, formularz w `/profile` oraz wyswietlanie avatara w profilu, ustawieniach i naglowkach,
    - **Zadanie cykliczne CRON:**
-     - np. wysylka przypomnien o nadchodzacych ustawkach lub porzadkowanie wygaslych tokenow/kodow 2FA/`login_attempts` z logowaniem wynikow i odpornoscia na ponowienie,
+     - `CronTaskService` i `bin/cron.php` (czyszczenie wygaslych tokenow/kodow 2FA/`login_attempts` + idempotentne przypomnienia meczowe 2h przed startem przez `game_participants.reminder_sent_at` z logowaniem do `STDOUT` i `storage/logs/cron.log`) + kontener `cron` z `docker/php/crontab` w `docker-compose.yaml`,
    - **Porzadki architektoniczne i Docker:**
-     - eliminacja powtorzen w szablonach (wspolne komponenty `head` / `footer`) i helperach, dodanie bezpiecznego `.env.example` oraz dopracowanie `docker-compose.yaml` / `Dockerfile` pod powtarzalne uruchomienie na czystym srodowisku (bez wymogu GPU dla `ollama`, z gotowym autoloaderem Composera).
-7. **Tlumaczenia (PL/EN), testy jednostkowe, finalizacja i wdrozenie:**
+     - wspolne komponenty `public/views/components/head.html.php` i `flash-alerts.html.php` we wszystkich 17 szablonach, `.env.example`, usuniecie nieuzywanej uslugi `ollama`, utwardzony `docker/php/Dockerfile` i `docker/php/entrypoint.sh`.
+7. **Tlumaczenia (PL/EN), testy jednostkowe, finalizacja i wdrozenie *(kolejny etap)*:**
    - obsluga jezyka polskiego i angielskiego (wydzielony mechanizm/katalog tlumaczen obejmujacy rowniez walidacje i komunikaty bledow),
    - uruchamialne, izolowane testy jednostkowe dla istotnej logiki backendu (przypadki poprawne i bledne) z udokumentowanym poleceniem uruchomienia,
    - koncowy audyt WCAG (raport Lighthouse / axe / WAVE z data, wynikiem, zrzutem i opisem poprawek w `readme.md`),
