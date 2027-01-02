@@ -10,17 +10,11 @@
         $roleLabel = (string) ($playerData['roleLabel'] ?? 'Gracz rejonu');
         $isModerator = !empty($playerData['isModerator']);
         $level = (int) ($playerData['level'] ?? 7);
-        $sector = (string) ($playerData['sector'] ?? 'Kraków');
-        $block = (string) ($playerData['block'] ?? 'Krowodrza / Błonia');
-        $leagueBadge = (string) ($playerData['leagueBadge'] ?? 'LIVE');
-        $attendanceCount = (int) ($playerData['attendanceCount'] ?? 42);
-        $availability = (string) ($playerData['availability'] ?? '100% Dyspozycyjność');
+        $attendanceCount = (int) ($playerData['attendanceCount'] ?? 0);
+        $organizedCount = (int) ($playerData['organizedCount'] ?? 0);
+        $unpaidDebt = (int) ($playerData['unpaidDebt'] ?? 0);
+        $debtLabel = (string) ($playerData['debtLabel'] ?? '0 PLN');
         $note = (string) ($playerData['note'] ?? '');
-        $reputation = (string) ($playerData['reputation'] ?? 'SZTYWNA');
-        $debt = (string) ($playerData['debt'] ?? '0.00 PLN');
-        $squadName = (string) ($playerData['squadName'] ?? 'Dzikie Boiska');
-        $squadStatus = (string) ($playerData['squadStatus'] ?? 'AKTYWNY');
-        $squadDescription = (string) ($playerData['squadDescription'] ?? '');
         $stickerList = $stickers ?? [];
         $stickerTotal = count($stickerList);
         $stickerAvailable = (int) ($totalStickersAvailable ?? $stickerTotal);
@@ -38,10 +32,6 @@
                 <span class="header-subtitle profile-league-subtitle">ROLA: <?= htmlspecialchars(mb_strtoupper($roleLabel), ENT_QUOTES, 'UTF-8') ?></span>
             </div>
             <div class="header-actions">
-                <a href="/locker-room" class="header-btn" aria-label="Szatnia i powiadomienia" title="Szatnia i powiadomienia">
-                    <span class="dot-badge"></span>
-                    <span>🔔</span>
-                </a>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
                     <span>⚙️</span>
                 </a>
@@ -79,7 +69,6 @@
                         <?php else: ?>
                             <span class="profile-avatar-placeholder" aria-hidden="true">⚽</span>
                         <?php endif; ?>
-                        <span class="profile-live-badge"><?= htmlspecialchars($leagueBadge, ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
 
                     <div class="profile-identity">
@@ -89,8 +78,8 @@
                             <span><?= htmlspecialchars($rank, ENT_QUOTES, 'UTF-8') ?> // Poziom <?= $level ?></span>
                         </p>
                         <p class="profile-location-line">
-                            <span aria-hidden="true">📍</span>
-                            <span><?= htmlspecialchars($sector, ENT_QUOTES, 'UTF-8') ?> • <?= htmlspecialchars($block, ENT_QUOTES, 'UTF-8') ?></span>
+                            <span aria-hidden="true"><?= $isModerator ? '🛡️' : '🏅' ?></span>
+                            <span><?= htmlspecialchars($roleLabel, ENT_QUOTES, 'UTF-8') ?></span>
                         </p>
                     </div>
                 </div>
@@ -122,8 +111,8 @@
                     <div class="attendance-label-wrap">
                         <span class="attendance-check-icon" aria-hidden="true">✔</span>
                         <div>
-                            <strong class="attendance-title">OBECNOŚCI NA USTAWKACH:</strong>
-                            <span class="attendance-sub"><?= htmlspecialchars($availability, ENT_QUOTES, 'UTF-8') ?></span>
+                            <strong class="attendance-title">ZAPISY NA USTAWKI</strong>
+                            <span class="attendance-sub">Łączna liczba zapisów w bazie</span>
                         </div>
                     </div>
                     <span class="attendance-counter"><?= $attendanceCount ?></span>
@@ -138,12 +127,12 @@
 
                 <div class="profile-mini-stats">
                     <div class="mini-stat-box">
-                        <span class="mini-stat-label">REPUTACJA</span>
-                        <strong class="mini-stat-value mini-stat-accent"><?= htmlspecialchars($reputation, ENT_QUOTES, 'UTF-8') ?></strong>
+                        <span class="mini-stat-label">ZORGANIZOWANE</span>
+                        <strong class="mini-stat-value mini-stat-accent"><?= $organizedCount ?></strong>
                     </div>
                     <div class="mini-stat-box">
                         <span class="mini-stat-label">DŁUG ZRZUTKOWY</span>
-                        <strong class="mini-stat-value mini-stat-primary"><?= htmlspecialchars($debt, ENT_QUOTES, 'UTF-8') ?></strong>
+                        <strong class="mini-stat-value <?= $unpaidDebt > 0 ? 'mini-stat-primary' : 'mini-stat-success' ?>"><?= htmlspecialchars($debtLabel, ENT_QUOTES, 'UTF-8') ?></strong>
                     </div>
                 </div>
             </article>
@@ -224,14 +213,6 @@
                     </form>
                 </section>
             <?php endif; ?>
-
-            <article class="profile-squad-card">
-                <div class="squad-card-header">
-                    <h3 class="squad-card-title">STAŁA EKIPA: <?= htmlspecialchars($squadName, ENT_QUOTES, 'UTF-8') ?></h3>
-                    <span class="squad-status-badge"><?= htmlspecialchars($squadStatus, ENT_QUOTES, 'UTF-8') ?></span>
-                </div>
-                <p class="squad-card-desc"><?= htmlspecialchars($squadDescription, ENT_QUOTES, 'UTF-8') ?></p>
-            </article>
         </aside>
 
         <!-- Prawa kolumna: Ściana Sław (Vlepki rejonu) -->
@@ -240,7 +221,6 @@
                 <div class="hall-header-main">
                     <div class="hall-archive-meta">
                         <span class="hall-archive-pill">KOLEKCJA ODBLOKOWANA</span>
-                        <span class="hall-archive-sector"><?= htmlspecialchars($sector, ENT_QUOTES, 'UTF-8') ?> ARCHIWUM</span>
                     </div>
                     <div class="hall-title-row">
                         <h2 id="hall-of-fame-heading" class="hall-title">ŚCIANA SŁAW</h2>
@@ -289,7 +269,7 @@
             <footer class="hall-footer-note">
                 <p>
                     <span class="hall-footer-badge" aria-hidden="true">🏅</span>
-                    <span>Vlepki są stałe i przypisane do Twojego tagu w całym <?= htmlspecialchars($sector, ENT_QUOTES, 'UTF-8') ?>.</span>
+                    <span>Vlepki są stałe i przypisane do Twojego profilu w DoGrywce.</span>
                 </p>
                 <span class="hall-footer-updated">OSTATNIE ODBLOKOWANIE: <?= htmlspecialchars($lastUnlocked, ENT_QUOTES, 'UTF-8') ?></span>
             </footer>

@@ -55,10 +55,7 @@ final class SettingsController extends AppController
         $searchRadius = ctype_digit($rawRadius) ? (int) $rawRadius : 0;
 
         $formSettings = [
-            'notify_assistant' => (string) ($_POST['notify_assistant'] ?? '') === '1',
             'notify_match_alarm' => (string) ($_POST['notify_match_alarm'] ?? '') === '1',
-            'notify_blik_pings' => (string) ($_POST['notify_blik_pings'] ?? '') === '1',
-            'district' => trim((string) ($_POST['district'] ?? '')),
             'search_radius' => $searchRadius,
             'visibility' => trim((string) ($_POST['visibility'] ?? '')),
             'blik_number' => trim((string) ($_POST['blik_number'] ?? '')),
@@ -79,14 +76,14 @@ final class SettingsController extends AppController
         $updatedSettings = new UserSettings(
             userId: $userId,
             city: $existingSettings->getCity(),
-            district: $formSettings['district'],
+            district: $existingSettings->getDistrict(),
             sector: $existingSettings->getSector(),
             searchRadius: $formSettings['search_radius'],
             profileVisibility: $formSettings['visibility'],
             blikNumber: $formSettings['blik_number'] !== '' ? $formSettings['blik_number'] : null,
-            notifyAssistant: $formSettings['notify_assistant'],
+            notifyAssistant: $existingSettings->isNotifyAssistant(),
             notifyMatchAlarm: $formSettings['notify_match_alarm'],
-            notifyBlikPings: $formSettings['notify_blik_pings'],
+            notifyBlikPings: $existingSettings->isNotifyBlikPings(),
         );
 
         $this->userSettingsRepository->save($updatedSettings);
@@ -132,10 +129,7 @@ final class SettingsController extends AppController
     private function mapSettingsToView(UserSettings $settings, User $user): array
     {
         return [
-            'notify_assistant' => $settings->isNotifyAssistant(),
             'notify_match_alarm' => $settings->isNotifyMatchAlarm(),
-            'notify_blik_pings' => $settings->isNotifyBlikPings(),
-            'district' => $settings->getDistrict(),
             'search_radius' => $settings->getSearchRadius(),
             'visibility' => $settings->getProfileVisibility(),
             'blik_number' => $settings->getBlikNumber() ?? '',
@@ -148,12 +142,6 @@ final class SettingsController extends AppController
      */
     private function validateSettings(array $settings): ?string
     {
-        $district = (string) $settings['district'];
-        $districtLen = mb_strlen($district);
-        if ($district === '' || $districtLen < 2 || $districtLen > 80) {
-            return 'Główny rewir musi mieć od 2 do 80 znaków.';
-        }
-
         $radius = (int) $settings['search_radius'];
         if ($radius < UserSettings::MIN_SEARCH_RADIUS || $radius > UserSettings::MAX_SEARCH_RADIUS) {
             return 'Promień wyszukiwania boisk musi mieścić się w zakresie 1–10 km.';
@@ -163,9 +151,12 @@ final class SettingsController extends AppController
             return 'Wybierz poprawny tryb widoczności w składach.';
         }
 
-        $blikDigits = preg_replace('/[\s-]+/', '', (string) $settings['blik_number']) ?? '';
-        if (!preg_match('/^\d{9}$/', $blikDigits)) {
-            return 'Numer telefonu do zrzutek BLIK musi składać się z 9 cyfr (np. 504 123 987).';
+        $rawBlik = trim((string) ($settings['blik_number'] ?? ''));
+        if ($rawBlik !== '') {
+            $blikDigits = preg_replace('/[\s-]+/', '', $rawBlik) ?? '';
+            if (!preg_match('/^\d{9}$/', $blikDigits)) {
+                return 'Numer telefonu do zrzutek BLIK musi składać się z 9 cyfr (np. 504 123 987).';
+            }
         }
 
         return null;

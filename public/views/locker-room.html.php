@@ -7,12 +7,15 @@
         $nickname = (string) ($playerData['nickname'] ?? 'Kamil_10');
         $avatarPath = trim((string) ($playerData['avatarPath'] ?? ''));
         $level = (int) ($playerData['level'] ?? 7);
-        $sector = (string) ($playerData['sector'] ?? 'KRAKÓW • KROWODRZA / BŁONIA');
         $gamesList = $userGames ?? [];
         $game = $activeGame ?? [];
         $activeGameId = (int) ($game['id'] ?? 0);
         $canManage = !empty($game['canManage']);
-        $roleContextBadge = (string) ($game['roleContextBadge'] ?? 'ROLA: KAPITAN');
+        $isCurrentUserParticipant = !empty($game['isCurrentUserParticipant']);
+        $currentUserStatus = (string) ($game['currentUserStatus'] ?? '');
+        $canLeave = !empty($game['canLeave']);
+        $leaveBlockedReason = is_string($game['leaveBlockedReason'] ?? null) ? $game['leaveBlockedReason'] : null;
+        $roleContextBadge = (string) ($game['roleContextBadge'] ?? '');
 
         $costPerPerson = (int) ($game['costPerPerson'] ?? 0);
         $targetAmount = (int) ($game['targetAmount'] ?? 0);
@@ -35,15 +38,7 @@
                 <h1>DOGRYWKA</h1>
                 <span class="header-subtitle locker-subtitle">SZATNIA // SKŁAD I SKŁADKI</span>
             </div>
-            <div class="locker-sector-pill">
-                <span aria-hidden="true">📍</span>
-                <span><?= htmlspecialchars($sector, ENT_QUOTES, 'UTF-8') ?></span>
-            </div>
             <div class="header-actions">
-                <a href="/locker-room" class="header-btn" aria-label="Szatnia i powiadomienia" title="Szatnia i powiadomienia">
-                    <span class="dot-badge"></span>
-                    <span>🔔</span>
-                </a>
                 <a href="/settings" class="header-btn" aria-label="Ustawienia konta" title="Ustawienia">
                     <span>⚙️</span>
                 </a>
@@ -216,27 +211,18 @@
                                 LISTA SKŁADU (<?= $slotsFilled ?>/<?= $slotsTotal ?>)
                             </h2>
                             <p class="locker-squad-subtitle">
-                                Rozliczenia na miejscu lub BLIK • Stawka: <?= $costPerPerson > 0 ? $costPerPerson . ' PLN / os.' : '0 PLN' ?>
+                                <?php if ($costPerPerson > 0): ?>
+                                    Rozliczenia na miejscu lub BLIK • Stawka: <?= $costPerPerson ?> PLN / os.
+                                <?php else: ?>
+                                    Zbiórka bezpłatna • Wstęp wolny (0 PLN)
+                                <?php endif; ?>
                             </p>
                         </div>
-
-                        <?php if ($canManage && $costPerPerson > 0): ?>
-                            <button
-                                type="button"
-                                id="locker-ping-all-btn"
-                                class="locker-ping-all-btn"
-                                data-ping-all
-                                <?= $unpaidCount === 0 ? 'hidden' : '' ?>
-                            >
-                                <span aria-hidden="true">🔔</span>
-                                <span id="locker-ping-all-label">PINGNIJ DŁUŻNIKÓW (<?= $unpaidCount ?>)</span>
-                            </button>
-                        <?php endif; ?>
                     </header>
 
                     <div class="locker-squad-columns" aria-hidden="true">
                         <span>LP. &amp; ZAWODNIK</span>
-                        <span>STATUS PŁATNOŚCI</span>
+                        <span><?= $costPerPerson > 0 ? 'STATUS PŁATNOŚCI' : 'STATUS OBECNOŚCI' ?></span>
                         <span>ZGŁOSZENIE / ADNOTACJA</span>
                         <span>AKCJA</span>
                     </div>
@@ -284,15 +270,6 @@
                                 <div class="squad-action-cell">
                                     <?php if ($showPaymentToggle): ?>
                                         <div class="squad-manage-actions">
-                                            <button
-                                                type="button"
-                                                class="locker-ping-btn"
-                                                data-ping-user="<?= htmlspecialchars((string) $member['nickname'], ENT_QUOTES, 'UTF-8') ?>"
-                                                <?= $isPaid ? 'hidden' : '' ?>
-                                            >
-                                                <span aria-hidden="true">🔔</span>
-                                                <span>PINGNIJ</span>
-                                            </button>
                                             <form method="POST" action="/locker-room" class="locker-payment-form" data-async-payment-form>
                                                 <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                                                 <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
@@ -311,7 +288,64 @@
                                 </div>
                             </li>
                         <?php endforeach; ?>
+
+                        <?php
+                            $emptySlotsCount = max(0, $slotsTotal - $slotsFilled);
+                            $visibleEmptySlots = $emptySlotsCount <= 5 ? $emptySlotsCount : 4;
+                            $hiddenEmptySlots = max(0, $emptySlotsCount - $visibleEmptySlots);
+                        ?>
+                        <?php for ($i = 1; $i <= $visibleEmptySlots; $i++): ?>
+                            <?php $emptySlotNumber = str_pad((string) ($slotsFilled + $i), 2, '0', STR_PAD_LEFT); ?>
+                            <li class="locker-squad-row is-empty-slot">
+                                <div class="squad-player-cell">
+                                    <span class="squad-slot-num"><?= $emptySlotNumber ?></span>
+                                    <span class="squad-initials is-empty" aria-hidden="true">+</span>
+                                    <div class="squad-name-wrap">
+                                        <strong class="squad-nickname is-empty">WOLNE MIEJSCE</strong>
+                                    </div>
+                                </div>
+                                <div class="squad-status-cell">
+                                    <span class="squad-status-badge is-open">OTWARTY SLOT</span>
+                                </div>
+                                <div class="squad-note-cell">
+                                    <span>Czeka na kolejnego gracza</span>
+                                </div>
+                                <div class="squad-action-cell">
+                                    <a href="/game/<?= $activeGameId ?>" class="squad-empty-link">KARTA GRY →</a>
+                                </div>
+                            </li>
+                        <?php endfor; ?>
+
+                        <?php if ($hiddenEmptySlots > 0): ?>
+                            <li class="locker-empty-summary">
+                                + <?= $hiddenEmptySlots ?> kolejnych wolnych miejsc (łącznie <?= $emptySlotsCount ?> wolnych w składzie)
+                            </li>
+                        <?php endif; ?>
                     </ul>
+
+                    <?php if ($isCurrentUserParticipant): ?>
+                        <div class="locker-leave-bar">
+                            <?php if ($canLeave): ?>
+                                <p class="locker-leave-hint">
+                                    Nie możesz przyjść? Wypisz się przed startem, aby zwolnić miejsce dla kolejnej osoby.
+                                </p>
+                                <form method="POST" action="/locker-room" class="locker-leave-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
+                                    <input type="hidden" name="action" value="leave_game">
+                                    <button type="submit" class="locker-leave-btn">
+                                        <span aria-hidden="true">↪</span>
+                                        <span><?= $currentUserStatus === 'bench' ? 'WYPISZ SIĘ Z ŁAWKI' : 'WYPISZ SIĘ Z USTAWKI' ?></span>
+                                    </button>
+                                </form>
+                            <?php elseif ($leaveBlockedReason !== null): ?>
+                                <p class="locker-leave-hint">
+                                    <span aria-hidden="true">🔒</span>
+                                    <span><?= htmlspecialchars($leaveBlockedReason, ENT_QUOTES, 'UTF-8') ?></span>
+                                </p>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                 </section>
             </div>
 
@@ -321,7 +355,9 @@
                 <section class="locker-organizer-card" aria-labelledby="locker-organizer-heading">
                     <header class="locker-side-header">
                         <h2 id="locker-organizer-heading" class="locker-side-title">ORGANIZATOR ZRZUTKI</h2>
-                        <span class="locker-role-pill"><?= htmlspecialchars($roleContextBadge, ENT_QUOTES, 'UTF-8') ?></span>
+                        <?php if ($roleContextBadge !== ''): ?>
+                            <span class="locker-role-pill"><?= htmlspecialchars($roleContextBadge, ENT_QUOTES, 'UTF-8') ?></span>
+                        <?php endif; ?>
                     </header>
 
                     <div class="organizer-person-row">
@@ -359,35 +395,32 @@
                         <span class="locker-bench-count"><?= count($bench) ?> W GOTOWOŚCI</span>
                     </header>
 
-                    <ul class="locker-bench-list">
-                        <?php foreach ($bench as $reserve): ?>
-                            <li class="locker-bench-item">
-                                <div class="bench-player-info">
-                                    <span class="bench-code"><?= htmlspecialchars((string) $reserve['code'], ENT_QUOTES, 'UTF-8') ?></span>
-                                    <div>
-                                        <strong class="bench-nickname"><?= htmlspecialchars((string) $reserve['nickname'], ENT_QUOTES, 'UTF-8') ?></strong>
-                                        <span class="bench-note"><?= htmlspecialchars((string) $reserve['note'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <?php if ($bench === []): ?>
+                        <p class="locker-bench-empty">Brak osób na ławce rezerwowych.</p>
+                    <?php else: ?>
+                        <ul class="locker-bench-list">
+                            <?php foreach ($bench as $reserve): ?>
+                                <li class="locker-bench-item">
+                                    <div class="bench-player-info">
+                                        <span class="bench-code"><?= htmlspecialchars((string) $reserve['code'], ENT_QUOTES, 'UTF-8') ?></span>
+                                        <div>
+                                            <strong class="bench-nickname"><?= htmlspecialchars((string) $reserve['nickname'], ENT_QUOTES, 'UTF-8') ?></strong>
+                                            <span class="bench-note"><?= htmlspecialchars((string) $reserve['note'], ENT_QUOTES, 'UTF-8') ?></span>
+                                        </div>
                                     </div>
-                                </div>
-                                <?php if ($canManage): ?>
-                                    <button
-                                        type="button"
-                                        class="locker-summon-btn"
-                                        data-summon-user="<?= htmlspecialchars((string) $reserve['nickname'], ENT_QUOTES, 'UTF-8') ?>"
-                                    >
-                                        WEZWIJ
-                                    </button>
-                                <?php endif; ?>
-                            </li>
-                        <?php endforeach; ?>
-                    </ul>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
 
-                    <form method="POST" action="/locker-room" class="locker-bench-form">
-                        <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                        <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
-                        <input type="hidden" name="action" value="join_bench">
-                        <button type="submit" class="locker-join-bench-btn">+ DOPISZ SIĘ DO REZERWY</button>
-                    </form>
+                    <?php if (!$isCurrentUserParticipant): ?>
+                        <form method="POST" action="/locker-room" class="locker-bench-form">
+                            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                            <input type="hidden" name="game_id" value="<?= $activeGameId ?>">
+                            <input type="hidden" name="action" value="join_bench">
+                            <button type="submit" class="locker-join-bench-btn">+ DOPISZ SIĘ DO REZERWY</button>
+                        </form>
+                    <?php endif; ?>
                 </section>
 
                 <!-- Regulamin szatni -->

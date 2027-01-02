@@ -286,6 +286,17 @@ final class GameRepository
         );
     }
 
+    public function countByOrganizerId(int $userId): int
+    {
+        $statement = $this->connection->prepare(
+            'SELECT COUNT(*) FROM games WHERE organizer_id = :user_id',
+        );
+        $statement->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return (int) $statement->fetchColumn();
+    }
+
     public function create(Game $game): Game
     {
         $statement = $this->connection->prepare(

@@ -23,6 +23,8 @@
         $participants = $gameData['participants'] ?? [];
         $isJoined = !empty($gameData['isJoined']);
         $myStatus = (string) ($gameData['myStatus'] ?? ($isJoined ? 'squad' : ''));
+        $canLeave = !isset($gameData['canLeave']) || !empty($gameData['canLeave']);
+        $leaveBlockedReason = is_string($gameData['leaveBlockedReason'] ?? null) ? $gameData['leaveBlockedReason'] : null;
         $isPrivate = !empty($gameData['isPrivate']);
         $requiresJoinCode = !empty($gameData['requiresJoinCode']);
         $canManage = !empty($gameData['canManage']);
@@ -217,11 +219,18 @@
                             <span aria-hidden="true">👕</span>
                             <span>OTWÓRZ SZATNIĘ I SKŁADKI</span>
                         </a>
-                        <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form" data-async-join-form>
-                            <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-                            <input type="hidden" name="action" value="leave">
-                            <button type="submit" class="details-leave-btn"><?= $myStatus === 'bench' ? 'Wypisz się z ławki' : 'Wypisz się ze składu' ?></button>
-                        </form>
+                        <?php if ($canLeave): ?>
+                            <form method="POST" action="/game/<?= $gameId ?>/join" class="details-join-form" data-async-join-form>
+                                <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="hidden" name="action" value="leave">
+                                <button type="submit" class="details-leave-btn"><?= $myStatus === 'bench' ? 'Wypisz się z ławki' : 'Wypisz się ze składu' ?></button>
+                            </form>
+                        <?php elseif ($leaveBlockedReason !== null): ?>
+                            <p class="locker-leave-hint" style="margin-top: 8px;">
+                                <span aria-hidden="true">🔒</span>
+                                <span><?= htmlspecialchars($leaveBlockedReason, ENT_QUOTES, 'UTF-8') ?></span>
+                            </p>
+                        <?php endif; ?>
                     <?php else: ?>
                         <p class="details-action-status">
                             <?php if ($requiresJoinCode): ?>

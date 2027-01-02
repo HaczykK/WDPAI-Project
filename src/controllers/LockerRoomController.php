@@ -8,10 +8,8 @@ use App\Model\Game;
 use App\Model\GameParticipant;
 use App\Model\Pitch;
 use App\Model\User;
-use App\Model\UserSettings;
 use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
-use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
 
 final class LockerRoomController extends AppController
@@ -19,6 +17,7 @@ final class LockerRoomController extends AppController
     private const STATUS_MESSAGES = [
         'bench_joined' => 'Dopisano Cię na ławkę rezerwowych tej ustawki.',
         'payment_updated' => 'Zaktualizowano status rozliczenia zrzutki w składzie.',
+        'left_game' => 'Wypisano Cię z ustawki. Zwolnione miejsce trafiło do kolejnej osoby z ławki (jeśli była).',
     ];
 
     private const ERROR_MESSAGES = [
@@ -27,11 +26,13 @@ final class LockerRoomController extends AppController
         'already_in_squad' => 'Jesteś już w głównym składzie tej ustawki — nie musisz dopisywać się do ławki rezerwowych.',
         'already_in_bench' => 'Jesteś już zapisany na ławce rezerwowych tej ustawki.',
         'participant_not_found' => 'Nie znaleziono wskazanego gracza w tej szatni.',
+        'not_joined' => 'Nie jesteś zapisany na tę ustawkę.',
+        'leave_blocked_started' => 'Nie możesz wypisać się z ustawki, która już się rozpoczęła.',
+        'leave_blocked_paid' => 'Masz już potwierdzoną wpłatę za tę ustawkę — skontaktuj się z organizatorem w sprawie rezygnacji i rozliczenia.',
     ];
 
     public function __construct(
         private AuthService $authService,
-        private UserSettingsRepository $userSettingsRepository,
         private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
     ) {
@@ -41,7 +42,6 @@ final class LockerRoomController extends AppController
     {
         $user = $this->authService->requireAuthenticated();
         $userId = (int) $user->getId();
-        $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
         $gameRows = $this->gameRepository->findForUser($userId);
 
         $statusKey = trim((string) ($_GET['status'] ?? ''));
@@ -72,7 +72,6 @@ final class LockerRoomController extends AppController
         if ($gameRows === []) {
             $this->renderLockerRoom(
                 user: $user,
-                settings: $settings,
                 userGames: [],
                 activeGame: [],
                 actionMessage: $actionMessage,
@@ -105,7 +104,6 @@ final class LockerRoomController extends AppController
 
         $this->renderLockerRoom(
             user: $user,
-            settings: $settings,
             userGames: $userGames,
             activeGame: $activeGame,
             actionMessage: $actionMessage,
@@ -158,6 +156,25 @@ final class LockerRoomController extends AppController
 
             $query = $updated ? 'status=payment_updated' : 'error=participant_not_found';
             header('Location: /locker-room?game=' . $gameId . '&' . $query, true, 303);
+            exit;
+        }
+
+        if ($action === 'leave_game') {
+            $userId = (int) $user->getId();
+            $existing = $this->gameParticipantRepository->findByGameAndUser($gameId, $userId);
+            if ($existing === null) {
+                header('Location: /locker-room?game=' . $gameId . '&error=not_joined', true, 303);
+                exit;
+            }
+
+            $blockCode = $this->getLeaveBlockErrorCode($game, $existing);
+            if ($blockCode !== null) {
+                header('Location: /locker-room?game=' . $gameId . '&error=' . $blockCode, true, 303);
+                exit;
+            }
+
+            $this->gameParticipantRepository->leaveGame($gameId, $userId);
+            header('Location: /locker-room?status=left_game', true, 303);
             exit;
         }
 
@@ -299,7 +316,6 @@ final class LockerRoomController extends AppController
      */
     private function renderLockerRoom(
         User $user,
-        UserSettings $settings,
         array $userGames,
         array $activeGame,
         ?string $actionMessage = null,
@@ -312,7 +328,6 @@ final class LockerRoomController extends AppController
                 'nickname' => $user->getNickname(),
                 'avatarPath' => $user->getAvatarPath(),
                 'level' => $user->getLevel(),
-                'sector' => mb_strtoupper($settings->getCity() . ' • ' . $settings->getDistrict()),
             ],
             'userGames' => $userGames,
             'activeGame' => $activeGame,
@@ -342,8 +357,14 @@ final class LockerRoomController extends AppController
         $bench = [];
         $squadSlotIndex = 1;
         $benchIndex = 1;
+        $isCurrentUserParticipant = false;
+        $currentUserParticipant = null;
 
         foreach ($participants as $participant) {
+            if ($participant->getUserId() === $currentUserId) {
+                $isCurrentUserParticipant = true;
+                $currentUserParticipant = $participant;
+            }
             $nickname = $participant->getUserNickname() ?? ('Gracz #' . $participant->getUserId());
             $initials = $this->extractInitials($nickname);
 
@@ -373,25 +394,41 @@ final class LockerRoomController extends AppController
                 'paid' => $isPaid,
                 'statusLabel' => $costPerPerson > 0
                     ? ($isPaid ? 'OPŁACONE' : 'CZEKA (' . $costPerPerson . ' PLN)')
-                    : 'OBECNY',
-                'note' => $participant->getNote() ?? ($isPaid ? 'Potwierdzony w składzie' : 'Czeka na rozliczenie'),
-                'actionLabel' => $isPaid
-                    ? ($isMe ? 'POTWIERDZONE' : 'ROZLICZONY')
-                    : 'DO ROZLICZENIA',
+                    : 'ZAPISANY',
+                'note' => $participant->getNote() ?? ($costPerPerson > 0 ? ($isPaid ? 'Potwierdzony w składzie' : 'Czeka na rozliczenie') : 'Potwierdzony w składzie'),
+                'actionLabel' => $costPerPerson > 0
+                    ? ($isPaid ? ($isMe ? 'POTWIERDZONE' : 'OPŁACONE') : 'DO ROZLICZENIA')
+                    : 'BEZ ZRZUTKI',
             ];
             $squadSlotIndex++;
         }
+
+        $leaveBlockCode = $currentUserParticipant !== null
+            ? $this->getLeaveBlockErrorCode($game, $currentUserParticipant)
+            : null;
+        $canLeave = $currentUserParticipant !== null && $leaveBlockCode === null;
+        $leaveBlockedReason = $leaveBlockCode !== null
+            ? (self::ERROR_MESSAGES[$leaveBlockCode] ?? null)
+            : null;
 
         $summary = $this->computeFinanceSummary($game, $participants);
         $startsAt = $game->getStartsAtDateTime();
         $timePrefix = $startsAt !== null ? mb_strtoupper($startsAt->format('d.m H:i')) . ' • ' : '';
 
+        $roleContextBadge = match (true) {
+            $currentUserId === $game->getOrganizerId() => 'ROLA: KAPITAN',
+            $currentUser->isModerator() => 'TRYB MODERATORA',
+            default => '',
+        };
+
         return [
             'id' => $gameId,
             'canManage' => $canManage,
-            'roleContextBadge' => $currentUser->isModerator() && $currentUserId !== $game->getOrganizerId()
-                ? 'TRYB MODERATORA'
-                : 'ROLA: KAPITAN',
+            'isCurrentUserParticipant' => $isCurrentUserParticipant,
+            'currentUserStatus' => $currentUserParticipant?->getStatus(),
+            'canLeave' => $canLeave,
+            'leaveBlockedReason' => $leaveBlockedReason,
+            'roleContextBadge' => $roleContextBadge,
             'code' => 'USTAWKA #' . str_pad((string) $gameId, 3, '0', STR_PAD_LEFT),
             'sportTag' => mb_strtoupper($game->getSportLabel()),
             'statusBadge' => $summary['statusBadge'],
@@ -471,6 +508,20 @@ final class LockerRoomController extends AppController
         }
 
         return $rules;
+    }
+
+    private function getLeaveBlockErrorCode(Game $game, GameParticipant $participant): ?string
+    {
+        $startsAt = $game->getStartsAtDateTime();
+        if ($startsAt !== null && $startsAt->getTimestamp() <= time()) {
+            return 'leave_blocked_started';
+        }
+
+        if ($participant->isSquad() && $game->getCostPerPerson() > 0 && $participant->isPaid()) {
+            return 'leave_blocked_paid';
+        }
+
+        return null;
     }
 
     private function extractInitials(string $nickname): string

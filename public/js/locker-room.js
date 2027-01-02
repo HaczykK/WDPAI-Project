@@ -1,7 +1,6 @@
 /**
  * Obsługa interakcji w Szatni (/locker-room):
  * - kopiowanie numeru telefonu BLIK do schowka,
- * - wysłanie przypomnienia (ping) do dłużników zrzutki i wezwanie gracza z ławki,
  * - asynchroniczne rozliczanie wpłat BLIK przez fetch() (POST /api/locker-room/payment)
  *   bez przeładowywania strony, ze stanem ładowania, obsługą błędów HTTP i aktualizacją DOM.
  */
@@ -71,48 +70,6 @@
                         button.innerHTML = defaultMarkup;
                     }, 2000);
                 });
-            });
-        });
-    }
-
-    function markButtonAsSent(button, labelText) {
-        button.textContent = '✔ ' + labelText;
-        button.disabled = true;
-        button.style.opacity = '0.75';
-        button.style.cursor = 'default';
-    }
-
-    function resetPingButton(button) {
-        button.innerHTML = '<span aria-hidden="true">🔔</span><span>PINGNIJ</span>';
-        button.disabled = false;
-        button.style.opacity = '';
-        button.style.cursor = '';
-    }
-
-    function initActionButtons() {
-        const pingButtons = document.querySelectorAll('[data-ping-user]');
-        pingButtons.forEach(function (button) {
-            button.addEventListener('click', function () {
-                markButtonAsSent(button, 'WYSŁANO');
-            });
-        });
-
-        const pingAllButton = document.querySelector('[data-ping-all]');
-        if (pingAllButton) {
-            pingAllButton.addEventListener('click', function () {
-                document.querySelectorAll('[data-ping-user]').forEach(function (btn) {
-                    if (!btn.hidden) {
-                        markButtonAsSent(btn, 'WYSŁANO');
-                    }
-                });
-                markButtonAsSent(pingAllButton, 'PRZYPOMNIANO');
-            });
-        }
-
-        const summonButtons = document.querySelectorAll('[data-summon-user]');
-        summonButtons.forEach(function (button) {
-            button.addEventListener('click', function () {
-                markButtonAsSent(button, 'WEZWANO');
             });
         });
     }
@@ -198,22 +155,6 @@
             unpaidNoteEl.textContent = unpaidCount > 0 ? 'Czekamy' : 'Czysto';
             unpaidNoteEl.classList.toggle('is-alert', unpaidCount > 0);
         }
-
-        const pingAllBtn = document.getElementById('locker-ping-all-btn');
-        const pingAllLabel = document.getElementById('locker-ping-all-label');
-        if (pingAllBtn) {
-            pingAllBtn.hidden = unpaidCount === 0;
-            if (unpaidCount > 0 && pingAllBtn.disabled) {
-                pingAllBtn.disabled = false;
-                pingAllBtn.style.opacity = '';
-                pingAllBtn.style.cursor = '';
-                pingAllBtn.innerHTML =
-                    '<span aria-hidden="true">🔔</span>' +
-                    '<span id="locker-ping-all-label">PINGNIJ DŁUŻNIKÓW (' + unpaidCount + ')</span>';
-            } else if (pingAllLabel) {
-                pingAllLabel.textContent = 'PINGNIJ DŁUŻNIKÓW (' + unpaidCount + ')';
-            }
-        }
     }
 
     function updateParticipantRowDom(form, participant) {
@@ -234,14 +175,6 @@
                 statusBadge.textContent = participant.statusLabel || (isPaid ? 'OPŁACONE' : 'CZEKA');
                 statusBadge.classList.toggle('is-paid', isPaid);
                 statusBadge.classList.toggle('is-waiting', !isPaid);
-            }
-
-            const pingBtn = row.querySelector('[data-ping-user]');
-            if (pingBtn) {
-                pingBtn.hidden = isPaid;
-                if (!isPaid && pingBtn.disabled) {
-                    resetPingButton(pingBtn);
-                }
             }
         }
 
@@ -358,12 +291,10 @@
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
             initCopyButtons();
-            initActionButtons();
             initAsyncPaymentForms();
         });
     } else {
         initCopyButtons();
-        initActionButtons();
         initAsyncPaymentForms();
     }
 })();

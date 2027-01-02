@@ -7,9 +7,9 @@ namespace App\Controller;
 use App\Model\Sticker;
 use App\Model\User;
 use App\Repository\GameParticipantRepository;
+use App\Repository\GameRepository;
 use App\Repository\StickerRepository;
 use App\Repository\UserRepository;
-use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
 use App\Service\AvatarUploadService;
 use DateTimeImmutable;
@@ -25,8 +25,8 @@ final class ProfileController extends AppController
     public function __construct(
         private AuthService $authService,
         private UserRepository $userRepository,
-        private UserSettingsRepository $userSettingsRepository,
         private StickerRepository $stickerRepository,
+        private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
         private AvatarUploadService $avatarUploadService,
     ) {
@@ -154,10 +154,11 @@ final class ProfileController extends AppController
         ?string $errorMessage = null,
     ): void {
         $userId = (int) $user->getId();
-        $settings = $this->userSettingsRepository->findOrDefaultByUserId($userId);
         $stickerModels = $this->stickerRepository->findByUserId($userId);
         $totalStickersAvailable = max(count($stickerModels), $this->stickerRepository->countAll());
         $attendanceCount = $this->gameParticipantRepository->countByUserId($userId);
+        $organizedCount = $this->gameRepository->countByOrganizerId($userId);
+        $unpaidDebt = $this->gameParticipantRepository->calculateUnpaidDebtForUser($userId);
 
         $stickers = array_map(
             static fn (Sticker $sticker): array => [
@@ -180,23 +181,11 @@ final class ProfileController extends AppController
             'roleLabel' => $user->getRoleLabel(),
             'isModerator' => $user->isModerator(),
             'level' => $user->getLevel(),
-            'sector' => $settings->getCity(),
-            'block' => $settings->getDistrict(),
-            'leagueBadge' => 'LIVE',
             'attendanceCount' => $attendanceCount,
-            'availability' => '100% Dyspozycyjność',
+            'organizedCount' => $organizedCount,
+            'unpaidDebt' => $unpaidDebt,
+            'debtLabel' => $unpaidDebt . ' PLN',
             'note' => $user->getBio() ?? '',
-            'reputation' => 'SZTYWNA',
-            'debt' => '0.00 PLN',
-            'squadName' => 'Dzikie Boiska',
-            'squadStatus' => 'AKTYWNY',
-            'squadDescription' => sprintf(
-                '%s — %s. Zasięg radaru: do %d km. Aktywne zapisy w bazie: %d.',
-                $settings->getCity(),
-                $settings->getDistrict(),
-                $settings->getSearchRadius(),
-                $attendanceCount,
-            ),
         ];
 
         $this->render('profile', [

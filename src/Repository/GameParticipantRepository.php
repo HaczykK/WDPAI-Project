@@ -120,6 +120,30 @@ final class GameParticipantRepository
         return (int) $statement->fetchColumn();
     }
 
+    /**
+     * Oblicza łączną kwotę nierozliczonych zrzutek BLIK (PLN) danego gracza w składach.
+     */
+    public function calculateUnpaidDebtForUser(int $userId): int
+    {
+        $statement = $this->connection->prepare(
+            "SELECT COALESCE(
+                 SUM(CEIL(g.total_cost::numeric / NULLIF(g.players_limit, 0))),
+                 0
+             )
+             FROM game_participants gp
+             INNER JOIN games g ON g.id = gp.game_id
+             WHERE gp.user_id = :user_id
+               AND gp.status = 'squad'
+               AND gp.is_paid = FALSE
+               AND g.total_cost > 0
+               AND g.players_limit > 0",
+        );
+        $statement->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return max(0, (int) $statement->fetchColumn());
+    }
+
     public function countSquadMembers(int $gameId): int
     {
         $statement = $this->connection->prepare(

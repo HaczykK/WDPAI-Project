@@ -13,13 +13,10 @@
         $liveMatches = (int) ($playerData['liveMatches'] ?? 14);
 
         $settingsData = $settings ?? [];
-        $notifyAssistant = !empty($settingsData['notify_assistant']);
         $notifyMatchAlarm = !empty($settingsData['notify_match_alarm']);
-        $notifyBlikPings = !empty($settingsData['notify_blik_pings']);
-        $district = (string) ($settingsData['district'] ?? 'Sektor 04 (Mokotów / Ochota)');
         $searchRadius = (int) ($settingsData['search_radius'] ?? 3);
         $visibility = (string) ($settingsData['visibility'] ?? 'public');
-        $blikNumber = (string) ($settingsData['blik_number'] ?? '504 123 987');
+        $blikNumber = (string) ($settingsData['blik_number'] ?? '');
         $twoFactorEnabled = !empty($settingsData['two_factor_enabled']);
     ?>
 
@@ -37,7 +34,7 @@
             <div class="header-actions settings-header-actions">
                 <span class="settings-live-status">
                     <span class="live-status-dot" aria-hidden="true"></span>
-                    <span>NA ŻYWO: <?= $liveMatches ?> SPOTKAŃ</span>
+                    <span>TWOJE ZAPISY: <?= $liveMatches ?></span>
                 </span>
                 <a href="/profile" class="settings-profile-btn" aria-label="Przejdź do profilu" title="Twój profil">
                     <span aria-hidden="true">👤</span>
@@ -86,39 +83,21 @@
         <form method="POST" action="/settings" class="settings-form" novalidate>
             <input type="hidden" name="_csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div class="settings-sections-grid">
-                <!-- Sekcja 1: Powiadomienia -->
+                <!-- Sekcja 1: Powiadomienia e-mail -->
                 <section class="settings-card settings-card-notifications" aria-labelledby="settings-notifications-title">
                     <header class="settings-card-header">
                         <h3 id="settings-notifications-title" class="settings-card-title">
-                            <span class="settings-title-icon" aria-hidden="true">🔔</span>
-                            <span>POWIADOMIENIA</span>
+                            <span class="settings-title-icon" aria-hidden="true">✉️</span>
+                            <span>POWIADOMIENIA E-MAIL</span>
                         </h3>
-                        <span class="settings-card-tag">ASYSTENT GRY</span>
+                        <span class="settings-card-tag">PRZYPOMNIENIA</span>
                     </header>
 
                     <div class="settings-rows-list">
                         <div class="settings-row settings-toggle-row">
-                            <label for="notify-assistant" class="settings-row-info">
-                                <span class="settings-row-title">Ustawki w rejonie</span>
-                                <span class="settings-row-desc">Powiadomienia, gdy ktoś zwołuje skład na Twoim orliku</span>
-                            </label>
-                            <label class="toggle-switch">
-                                <input
-                                    type="checkbox"
-                                    id="notify-assistant"
-                                    name="notify_assistant"
-                                    value="1"
-                                    class="toggle-input"
-                                    <?= $notifyAssistant ? 'checked' : '' ?>
-                                >
-                                <span class="toggle-slider" aria-hidden="true"></span>
-                            </label>
-                        </div>
-
-                        <div class="settings-row settings-toggle-row">
                             <label for="notify-match-alarm" class="settings-row-info">
-                                <span class="settings-row-title">Alarm meczowy (2h przed)</span>
-                                <span class="settings-row-desc">Ostatni dzwonek na pakowanie korków i wody</span>
+                                <span class="settings-row-title">Alarm meczowy (2h przed startem)</span>
+                                <span class="settings-row-desc">Automatyczny e-mail przypominający o nadchodzącej ustawce, adresie obiektu i zrzutce</span>
                             </label>
                             <label class="toggle-switch">
                                 <input
@@ -132,61 +111,26 @@
                                 <span class="toggle-slider" aria-hidden="true"></span>
                             </label>
                         </div>
-
-                        <div class="settings-row settings-toggle-row">
-                            <label for="notify-blik-pings" class="settings-row-info">
-                                <span class="settings-row-title">Pingi o zrzutkach BLIK</span>
-                                <span class="settings-row-desc">Pobór kasy za światła i wynajem klatki</span>
-                            </label>
-                            <label class="toggle-switch">
-                                <input
-                                    type="checkbox"
-                                    id="notify-blik-pings"
-                                    name="notify_blik_pings"
-                                    value="1"
-                                    class="toggle-input"
-                                    <?= $notifyBlikPings ? 'checked' : '' ?>
-                                >
-                                <span class="toggle-slider" aria-hidden="true"></span>
-                            </label>
-                        </div>
                     </div>
                 </section>
 
-                <!-- Sekcja 2: Rejon i zasięg -->
+                <!-- Sekcja 2: Radar i zasięg mapy -->
                 <section class="settings-card settings-card-region" aria-labelledby="settings-region-title">
                     <header class="settings-card-header">
                         <h3 id="settings-region-title" class="settings-card-title">
                             <span class="settings-title-icon" aria-hidden="true">🧭</span>
-                            <span>REJON I ZASIĘG</span>
+                            <span>RADAR I ZASIĘG MAPY</span>
                         </h3>
-                        <span class="settings-card-tag">GPS / SEKTOR</span>
+                        <span class="settings-card-tag">MAPA REJONU</span>
                     </header>
 
                     <div class="settings-rows-list">
-                        <div class="settings-row settings-input-row">
-                            <div class="settings-row-info">
-                                <label for="settings-district" class="settings-row-overline">GŁÓWNY REWIR</label>
-                                <div class="settings-inline-field">
-                                    <span class="settings-pin-icon" aria-hidden="true">📍</span>
-                                    <input
-                                        type="text"
-                                        id="settings-district"
-                                        name="district"
-                                        class="settings-inline-input"
-                                        value="<?= htmlspecialchars($district, ENT_QUOTES, 'UTF-8') ?>"
-                                        required
-                                    >
-                                </div>
-                            </div>
-                            <button type="button" class="settings-mini-btn" data-focus-target="settings-district">ZMIEŃ</button>
-                        </div>
-
                         <div class="settings-row settings-range-row">
                             <div class="settings-range-header">
                                 <label for="search-radius" class="settings-row-title">Promień wyszukiwania boisk</label>
                                 <output id="radius-output" for="search-radius" class="settings-range-badge">DO <?= $searchRadius ?> KM</output>
                             </div>
+                            <p class="settings-row-desc">Domyślny promień okręgu radaru na mapie w zakładce Rejon.</p>
                             <input
                                 type="range"
                                 id="search-radius"
@@ -235,7 +179,7 @@
                             <div class="settings-row-with-icon">
                                 <span class="settings-row-icon settings-row-icon-primary" aria-hidden="true">💳</span>
                                 <div class="settings-row-info">
-                                    <label for="settings-blik" class="settings-row-title">Numer do zrzutek BLIK</label>
+                                    <label for="settings-blik" class="settings-row-title">Numer do zrzutek BLIK (opcjonalnie)</label>
                                     <input
                                         type="text"
                                         id="settings-blik"
@@ -243,7 +187,6 @@
                                         class="settings-inline-input"
                                         placeholder="np. 504 123 987"
                                         value="<?= htmlspecialchars($blikNumber, ENT_QUOTES, 'UTF-8') ?>"
-                                        required
                                     >
                                 </div>
                             </div>

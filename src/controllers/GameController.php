@@ -31,6 +31,8 @@ final class GameController extends AppController
         'invalid_action' => 'Nieznana akcja formularza.',
         'join_code_required' => 'Ta ustawka jest prywatna — podaj hasło dostępu od organizatora.',
         'invalid_join_code' => 'Nieprawidłowe hasło dostępu do prywatnego lobby.',
+        'leave_blocked_started' => 'Nie możesz wypisać się z ustawki, która już się rozpoczęła.',
+        'leave_blocked_paid' => 'Masz już potwierdzoną wpłatę za tę ustawkę — skontaktuj się z organizatorem w sprawie rezygnacji i rozliczenia.',
     ];
 
     public function __construct(
@@ -377,6 +379,18 @@ final class GameController extends AppController
         }
 
         if ($action === 'leave') {
+            $existing = $this->gameParticipantRepository->findByGameAndUser($id, $userId);
+            if ($existing === null) {
+                header('Location: /game/' . $id . '?error=not_joined', true, 303);
+                exit;
+            }
+
+            $blockCode = $this->getLeaveBlockErrorCode($game, $existing);
+            if ($blockCode !== null) {
+                header('Location: /game/' . $id . '?error=' . $blockCode, true, 303);
+                exit;
+            }
+
             $removed = $this->gameParticipantRepository->leaveGame($id, $userId);
             $redirectQuery = $removed ? 'status=left' : 'error=not_joined';
 
@@ -447,6 +461,18 @@ final class GameController extends AppController
                 ? 'bench'
                 : 'joined';
         } else {
+            $existing = $this->gameParticipantRepository->findByGameAndUser($id, $userId);
+            if ($existing === null) {
+                $this->jsonError(self::ERROR_STATUS_MESSAGES['not_joined'], 409, 'not_joined');
+                return;
+            }
+
+            $blockCode = $this->getLeaveBlockErrorCode($game, $existing);
+            if ($blockCode !== null) {
+                $this->jsonError(self::ERROR_STATUS_MESSAGES[$blockCode], 409, $blockCode);
+                return;
+            }
+
             $removed = $this->gameParticipantRepository->leaveGame($id, $userId);
             if (!$removed) {
                 $this->jsonError(self::ERROR_STATUS_MESSAGES['not_joined'], 409, 'not_joined');
@@ -535,17 +561,27 @@ final class GameController extends AppController
         $squadNames = [];
         $isJoined = false;
         $myStatus = null;
+        $currentUserParticipant = null;
 
         foreach ($participantModels as $participant) {
             if ($participant->getUserId() === $currentUserId) {
                 $isJoined = true;
                 $myStatus = $participant->getStatus();
+                $currentUserParticipant = $participant;
             }
 
             if ($participant->isSquad()) {
                 $squadNames[] = $participant->getUserNickname() ?? ('Gracz #' . $participant->getUserId());
             }
         }
+
+        $leaveBlockCode = $currentUserParticipant !== null
+            ? $this->getLeaveBlockErrorCode($game, $currentUserParticipant)
+            : null;
+        $canLeave = $currentUserParticipant !== null && $leaveBlockCode === null;
+        $leaveBlockedReason = $leaveBlockCode !== null
+            ? (self::ERROR_STATUS_MESSAGES[$leaveBlockCode] ?? null)
+            : null;
 
         $slotsFilled = count($squadNames);
         $slotsTotal = $game->getPlayersLimit();
@@ -578,9 +614,25 @@ final class GameController extends AppController
             'participants' => $squadNames,
             'isJoined' => $isJoined,
             'myStatus' => $myStatus,
+            'canLeave' => $canLeave,
+            'leaveBlockedReason' => $leaveBlockedReason,
             'canManage' => $canManage,
             'isModeratorAction' => $isModeratorAction,
         ];
+    }
+
+    private function getLeaveBlockErrorCode(Game $game, GameParticipant $participant): ?string
+    {
+        $startsAt = $game->getStartsAtDateTime();
+        if ($startsAt !== null && $startsAt->getTimestamp() <= time()) {
+            return 'leave_blocked_started';
+        }
+
+        if ($participant->isSquad() && $game->getCostPerPerson() > 0 && $participant->isPaid()) {
+            return 'leave_blocked_paid';
+        }
+
+        return null;
     }
 
     private function requiresJoinCodeForUser(Game $game, User $user): bool

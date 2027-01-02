@@ -227,7 +227,6 @@ $routing = new Routing([
 
         return $attachCsrf(new LockerRoomController(
             $getAuthService(),
-            new UserSettingsRepository($connection),
             new GameRepository($connection),
             new GameParticipantRepository($connection),
         ));
@@ -238,8 +237,8 @@ $routing = new Routing([
         return $attachCsrf(new ProfileController(
             $getAuthService(),
             $getUserRepository(),
-            new UserSettingsRepository($connection),
             new StickerRepository($connection),
+            new GameRepository($connection),
             new GameParticipantRepository($connection),
             $getAvatarUploadService(),
         ));

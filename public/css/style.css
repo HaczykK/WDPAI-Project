@@ -2533,6 +2533,14 @@ body.auth-body {
         color: var(--color-primary);
     }
 
+    .mini-stat-success {
+        color: #047857;
+    }
+
+    html[data-theme="dark"] .mini-stat-success {
+        color: #34d399;
+    }
+
     .profile-squad-card {
         display: flex;
         flex-direction: column;
@@ -4183,6 +4191,104 @@ body.auth-body {
     gap: var(--space-2);
 }
 
+.locker-bench-empty {
+    margin: 0;
+    padding: var(--space-2) 0;
+    font-size: 0.78rem;
+    color: var(--color-text-muted);
+}
+
+/* Wolne sloty w liście składu oraz sekcja wypisania z ustawki w Szatni */
+.locker-squad-row.is-empty-slot {
+    border-style: dashed;
+    border-color: var(--color-border);
+    background-color: transparent;
+    opacity: 0.78;
+}
+
+.squad-initials.is-empty {
+    background-color: transparent;
+    border: 1px dashed var(--color-border-card);
+    color: var(--color-text-muted);
+}
+
+.squad-nickname.is-empty {
+    color: var(--color-text-muted);
+    font-weight: 700;
+}
+
+.squad-status-badge.is-open {
+    background-color: transparent;
+    border: 1px dashed var(--color-border-card);
+    color: var(--color-text-muted);
+}
+
+.squad-empty-link {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--color-accent);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.squad-empty-link:hover {
+    text-decoration: underline;
+}
+
+.locker-empty-summary {
+    text-align: center;
+    padding: var(--space-2) var(--space-3);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--border-radius-sm);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+}
+
+.locker-leave-bar {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.locker-leave-hint {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--color-text-muted);
+    line-height: 1.4;
+}
+
+.locker-leave-form {
+    margin: 0;
+}
+
+.locker-leave-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: var(--border-radius-sm);
+    border: 1px solid rgba(255, 42, 95, 0.5);
+    background-color: rgba(255, 42, 95, 0.1);
+    color: var(--color-primary);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.locker-leave-btn:hover {
+    background-color: rgba(255, 42, 95, 0.18);
+    border-color: var(--color-primary);
+}
+
 .locker-bench-item {
     display: flex;
     align-items: center;
@@ -4328,7 +4434,7 @@ body.auth-body {
     }
 
     .locker-top-header .header-top {
-        justify-content: space-between;
+        justify-content: flex-end;
         gap: var(--space-3);
     }
 
