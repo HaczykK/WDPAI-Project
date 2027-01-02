@@ -12,6 +12,7 @@ use App\Repository\GameParticipantRepository;
 use App\Repository\GameRepository;
 use App\Repository\NotificationRepository;
 use App\Service\AuthService;
+use App\Service\GamificationService;
 use App\Service\MailerService;
 
 final class LockerRoomController extends AppController
@@ -39,6 +40,7 @@ final class LockerRoomController extends AppController
         private GameParticipantRepository $gameParticipantRepository,
         private ?NotificationRepository $notificationRepository = null,
         private ?MailerService $mailerService = null,
+        private ?GamificationService $gamificationService = null,
     ) {
     }
 
@@ -160,8 +162,11 @@ final class LockerRoomController extends AppController
                 isPaid: $isPaidNow,
             );
 
-            if ($updated && $isPaidNow && $participantUserId !== (int) $user->getId()) {
-                $this->notifyPaymentConfirmed($game, $participantUserId);
+            if ($updated && $isPaidNow) {
+                if ($participantUserId !== (int) $user->getId()) {
+                    $this->notifyPaymentConfirmed($game, $participantUserId);
+                }
+                $this->gamificationService?->onPaymentSettled($participantUserId);
             }
 
             $query = $updated ? 'status=payment_updated' : 'error=participant_not_found';
@@ -212,6 +217,8 @@ final class LockerRoomController extends AppController
             note: 'Zgłoszony na rezerwę z poziomu Szatni',
             forcedStatus: GameParticipant::STATUS_BENCH,
         );
+
+        $this->gamificationService?->onGameJoined($userId, $game, GameParticipant::STATUS_BENCH);
 
         header('Location: /locker-room?game=' . $gameId . '&status=bench_joined', true, 303);
         exit;
@@ -290,8 +297,11 @@ final class LockerRoomController extends AppController
             return;
         }
 
-        if ($isPaid && $participantUserId !== (int) $user->getId()) {
-            $this->notifyPaymentConfirmed($game, $participantUserId);
+        if ($isPaid) {
+            if ($participantUserId !== (int) $user->getId()) {
+                $this->notifyPaymentConfirmed($game, $participantUserId);
+            }
+            $this->gamificationService?->onPaymentSettled($participantUserId);
         }
 
         $participants = $this->gameParticipantRepository->findByGameId($gameId);

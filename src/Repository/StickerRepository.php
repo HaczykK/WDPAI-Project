@@ -13,6 +13,11 @@ use PDO;
 final class StickerRepository
 {
     public const WELCOME_STICKER_CODE = '#01';
+    public const CLEAN_SHEET_STICKER_CODE = '#02';
+    public const SQUAD_SAVIOR_STICKER_CODE = '#03';
+    public const HOST_STICKER_CODE = '#04';
+    public const NIGHT_OWL_STICKER_CODE = '#05';
+    public const REGULAR_BLOCK_STICKER_CODE = '#06';
 
     public function __construct(
         private PDO $connection,
@@ -70,6 +75,22 @@ final class StickerRepository
         $statement = $this->connection->query('SELECT COUNT(*) FROM stickers');
 
         return $statement !== false ? (int) $statement->fetchColumn() : 0;
+    }
+
+    public function findByCode(string $code): ?Sticker
+    {
+        $statement = $this->connection->prepare(
+            'SELECT id, code, category, tag, tone, icon, name, short_desc, long_desc, created_at
+             FROM stickers
+             WHERE code = :code
+             LIMIT 1',
+        );
+        $statement->bindValue(':code', trim($code), PDO::PARAM_STR);
+        $statement->execute();
+
+        $row = $statement->fetch();
+
+        return is_array($row) ? Sticker::fromRow($row) : null;
     }
 
     /**

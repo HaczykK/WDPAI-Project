@@ -117,6 +117,7 @@ use App\Routing;
 use App\Service\AuthService;
 use App\Service\AvatarUploadService;
 use App\Service\CsrfService;
+use App\Service\GamificationService;
 use App\Service\GoogleOAuthService;
 use App\Service\MailerService;
 
@@ -191,6 +192,21 @@ $getAvatarUploadService = static function () use (&$avatarUploadService): Avatar
     return $avatarUploadService;
 };
 
+$gamificationService = null;
+$getGamificationService = static function () use (&$gamificationService, $getConnection, $getUserRepository): GamificationService {
+    if ($gamificationService === null) {
+        $connection = $getConnection();
+        $gamificationService = new GamificationService(
+            $getUserRepository(),
+            new StickerRepository($connection),
+            new GameParticipantRepository($connection),
+            new NotificationRepository($connection),
+        );
+    }
+
+    return $gamificationService;
+};
+
 $attachCsrf = static function (AppController $controller) use ($getCsrfService): AppController {
     $controller->setCsrfService($getCsrfService());
 
@@ -224,7 +240,7 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
         ));
     },
-    LockerRoomController::class => static function () use ($getConnection, $getAuthService, $getMailerService, $attachCsrf): AppController {
+    LockerRoomController::class => static function () use ($getConnection, $getAuthService, $getMailerService, $getGamificationService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new LockerRoomController(
@@ -233,6 +249,7 @@ $routing = new Routing([
             new GameParticipantRepository($connection),
             new NotificationRepository($connection),
             $getMailerService(),
+            $getGamificationService(),
         ));
     },
     NotificationController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
@@ -265,7 +282,7 @@ $routing = new Routing([
             $getUserRepository(),
         ));
     },
-    GameController::class => static function () use ($getConnection, $getAuthService, $attachCsrf): AppController {
+    GameController::class => static function () use ($getConnection, $getAuthService, $getGamificationService, $attachCsrf): AppController {
         $connection = $getConnection();
 
         return $attachCsrf(new GameController(
@@ -275,6 +292,7 @@ $routing = new Routing([
             new GameRepository($connection),
             new GameParticipantRepository($connection),
             new NotificationRepository($connection),
+            $getGamificationService(),
         ));
     },
     ModerationController::class => static function () use ($getConnection, $getUserRepository, $getAuthService, $attachCsrf): AppController {

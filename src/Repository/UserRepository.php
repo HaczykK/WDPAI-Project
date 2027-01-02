@@ -300,6 +300,95 @@ final class UserRepository
         return $statement->rowCount() > 0;
     }
 
+    /**
+     * Atomowo dopisuje punkty XP graczowi i przelicza awanse poziomów po przekroczeniu progów 1000 XP.
+     *
+     * @return array{
+     *     oldLevel: int,
+     *     newLevel: int,
+     *     oldXp: int,
+     *     newXp: int,
+     *     leveledUp: bool,
+     *     rankTitle: string
+     * }|null
+     */
+    public function addXp(int $userId, int $deltaXp): ?array
+    {
+        if ($userId <= 0 || $deltaXp <= 0) {
+            return null;
+        }
+
+        $ownsTransaction = !$this->connection->inTransaction();
+        if ($ownsTransaction) {
+            $this->connection->beginTransaction();
+        }
+
+        try {
+            $select = $this->connection->prepare(
+                'SELECT id, nickname, email, google_id, role, is_banned, two_factor_enabled,
+                        level, xp, bio, avatar_path, created_at, updated_at
+                 FROM users
+                 WHERE id = :id
+                 FOR UPDATE',
+            );
+            $select->bindValue(':id', $userId, PDO::PARAM_INT);
+            $select->execute();
+            $row = $select->fetch();
+
+            if (!is_array($row)) {
+                if ($ownsTransaction) {
+                    $this->connection->commit();
+                }
+
+                return null;
+            }
+
+            $oldLevel = max(1, (int) ($row['level'] ?? 1));
+            $oldXp = max(0, (int) ($row['xp'] ?? 0));
+            $newXp = $oldXp + $deltaXp;
+
+            $oldStep = intdiv($oldXp, User::XP_PER_LEVEL_STEP);
+            $newStep = intdiv($newXp, User::XP_PER_LEVEL_STEP);
+            $levelUps = max(0, $newStep - $oldStep);
+            $newLevel = $oldLevel + $levelUps;
+
+            $update = $this->connection->prepare(
+                'UPDATE users
+                 SET xp = :xp,
+                     level = :level,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = :id',
+            );
+            $update->bindValue(':xp', $newXp, PDO::PARAM_INT);
+            $update->bindValue(':level', $newLevel, PDO::PARAM_INT);
+            $update->bindValue(':id', $userId, PDO::PARAM_INT);
+            $update->execute();
+
+            if ($ownsTransaction) {
+                $this->connection->commit();
+            }
+
+            $row['level'] = $newLevel;
+            $row['xp'] = $newXp;
+            $updatedUser = User::fromRow($row);
+
+            return [
+                'oldLevel' => $oldLevel,
+                'newLevel' => $newLevel,
+                'oldXp' => $oldXp,
+                'newXp' => $newXp,
+                'leveledUp' => $newLevel > $oldLevel,
+                'rankTitle' => $updatedUser->getRankTitle(),
+            ];
+        } catch (\Throwable $exception) {
+            if ($ownsTransaction && $this->connection->inTransaction()) {
+                $this->connection->rollBack();
+            }
+
+            throw $exception;
+        }
+    }
+
     public function updatePasswordHash(int $userId, string $passwordHash): bool
     {
         $statement = $this->connection->prepare(

@@ -12,7 +12,7 @@ final class User
     public const ROLE_PLAYER = 'player';
     public const ROLE_MODERATOR = 'moderator';
 
-    private const XP_PER_LEVEL_STEP = 1000;
+    public const XP_PER_LEVEL_STEP = 1000;
 
     public function __construct(
         private ?int $id,

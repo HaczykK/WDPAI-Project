@@ -14,6 +14,7 @@ use App\Repository\NotificationRepository;
 use App\Repository\PitchRepository;
 use App\Repository\UserSettingsRepository;
 use App\Service\AuthService;
+use App\Service\GamificationService;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -43,6 +44,7 @@ final class GameController extends AppController
         private GameRepository $gameRepository,
         private GameParticipantRepository $gameParticipantRepository,
         private ?NotificationRepository $notificationRepository = null,
+        private ?GamificationService $gamificationService = null,
     ) {
     }
 
@@ -199,6 +201,8 @@ final class GameController extends AppController
 
             return $game;
         });
+
+        $this->gamificationService?->onGameCreated($organizerId, $createdGame);
 
         header('Location: /game/' . (int) $createdGame->getId() . '?status=created', true, 303);
         exit;
@@ -370,6 +374,10 @@ final class GameController extends AppController
                 $game->getPlayersLimit(),
             );
 
+            if ($result === GameParticipantRepository::JOIN_RESULT_SQUAD || $result === GameParticipantRepository::JOIN_RESULT_BENCH) {
+                $this->gamificationService?->onGameJoined($userId, $game, $result);
+            }
+
             $redirectQuery = match ($result) {
                 GameParticipantRepository::JOIN_RESULT_ALREADY_JOINED => 'error=already_joined',
                 GameParticipantRepository::JOIN_RESULT_BENCH => 'status=bench',
@@ -461,6 +469,8 @@ final class GameController extends AppController
                 $this->jsonError(self::ERROR_STATUS_MESSAGES['already_joined'], 409, 'already_joined');
                 return;
             }
+
+            $this->gamificationService?->onGameJoined($userId, $game, $result);
 
             $statusKey = $result === GameParticipantRepository::JOIN_RESULT_BENCH
                 ? 'bench'
