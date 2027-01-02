@@ -7,3 +7,4 @@ node_modules/
 docker/data/
 public/uploads/avatars/*
 !public/uploads/avatars/.gitkeep
+storage/logs/*.log

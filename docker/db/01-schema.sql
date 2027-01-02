@@ -110,12 +110,16 @@ CREATE TABLE IF NOT EXISTS game_participants (
     is_paid BOOLEAN NOT NULL DEFAULT FALSE,
     note VARCHAR(120) NULL,
     joined_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    reminder_sent_at TIMESTAMPTZ NULL,
     CONSTRAINT game_participants_status_check CHECK (status IN ('squad', 'bench')),
     CONSTRAINT game_participants_unique UNIQUE (game_id, user_id)
 );
 
 CREATE INDEX IF NOT EXISTS game_participants_game_status_idx ON game_participants (game_id, status);
 CREATE INDEX IF NOT EXISTS game_participants_user_id_idx ON game_participants (user_id);
+CREATE INDEX IF NOT EXISTS game_participants_reminder_pending_idx
+    ON game_participants (game_id)
+    WHERE status = 'squad' AND reminder_sent_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS stickers (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

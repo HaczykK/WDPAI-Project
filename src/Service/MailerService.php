@@ -237,6 +237,77 @@ final class MailerService
         );
     }
 
+    public function sendMatchReminderEmail(
+        string $toEmail,
+        string $nickname,
+        int $gameId,
+        string $gameTitle,
+        string $startsAtLabel,
+        string $locationLabel,
+        int $costPerPerson,
+        bool $isPaid,
+    ): bool {
+        $safeNick = htmlspecialchars($nickname, ENT_QUOTES, 'UTF-8');
+        $safeTitle = htmlspecialchars($gameTitle, ENT_QUOTES, 'UTF-8');
+        $safeStart = htmlspecialchars($startsAtLabel, ENT_QUOTES, 'UTF-8');
+        $safeLocation = htmlspecialchars($locationLabel, ENT_QUOTES, 'UTF-8');
+        $lockerUrl = $this->appUrl . '/locker-room?game=' . $gameId;
+        $safeLockerUrl = htmlspecialchars($lockerUrl, ENT_QUOTES, 'UTF-8');
+
+        if ($costPerPerson <= 0) {
+            $paymentLineHtml = 'Zrzutka: <strong>0 PLN (obiekt bezpłatny)</strong>.';
+            $paymentLineText = 'Zrzutka: 0 PLN (obiekt bezpłatny).';
+        } elseif ($isPaid) {
+            $paymentLineHtml = 'Zrzutka (' . $costPerPerson . ' PLN): <strong style="color:#10b981;">OPŁACONA ✔</strong>.';
+            $paymentLineText = 'Zrzutka (' . $costPerPerson . ' PLN): OPŁACONA.';
+        } else {
+            $paymentLineHtml = 'Zrzutka (' . $costPerPerson . ' PLN): <strong style="color:#f59e0b;">DO ROZLICZENIA (sprawdź BLIK w Szatni)</strong>.';
+            $paymentLineText = 'Zrzutka (' . $costPerPerson . ' PLN): DO ROZLICZENIA (sprawdź numer BLIK w Szatni).';
+        }
+
+        $htmlContent = <<<HTML
+            <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+                Siema <strong>{$safeNick}</strong>! Przypominamy, że wkrótce zaczyna się Twoja ustawka:
+            </p>
+            <div style="margin:18px 0;padding:16px 18px;background:#0f141e;border:1px solid #2b364d;border-radius:10px;">
+                <p style="margin:0 0 6px;font-size:16px;font-weight:700;color:#ffffff;">{$safeTitle}</p>
+                <p style="margin:0 0 4px;font-size:14px;color:#d1d5db;">🕒 Start: <strong>{$safeStart}</strong></p>
+                <p style="margin:0 0 4px;font-size:14px;color:#d1d5db;">📍 Miejsce: <strong>{$safeLocation}</strong></p>
+                <p style="margin:0;font-size:14px;color:#d1d5db;">💰 {$paymentLineHtml}</p>
+            </div>
+            <p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#d1d5db;">
+                Bądź na miejscu 10 minut przed gwizdkiem. Jeśli nie możesz przyjść, wypisz się wcześniej, żeby osoba z ławki mogła wskoczyć na Twoje miejsce.
+            </p>
+            <p style="margin:22px 0;">
+                <a href="{$safeLockerUrl}" style="display:inline-block;background:#ff2a5f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px;">
+                    Otwórz Szatnię ustawki →
+                </a>
+            </p>
+        HTML;
+
+        $htmlBody = $this->wrapHtmlTemplate(
+            heading: 'Alarm meczowy — zbiórka już wkrótce!',
+            contentHtml: $htmlContent,
+            footerNote: 'Przypomnienie możesz wyłączyć w Ustawieniach (Alarm meczowy 2h przed).',
+        );
+
+        $textBody = "Siema {$nickname}!\n\n"
+            . "Przypominamy o nadchodzącej ustawce: {$gameTitle}\n"
+            . "Start: {$startsAtLabel}\n"
+            . "Miejsce: {$locationLabel}\n"
+            . "{$paymentLineText}\n\n"
+            . "Szatnia ustawki: {$lockerUrl}\n\n"
+            . "Do zobaczenia na boisku!\nDoGrywka";
+
+        return $this->send(
+            toEmail: $toEmail,
+            toName: $nickname,
+            subject: 'DoGrywka — Alarm meczowy: ' . $gameTitle,
+            htmlBody: $htmlBody,
+            textBody: $textBody,
+        );
+    }
+
     public function wrapHtmlTemplate(string $heading, string $contentHtml, string $footerNote = ''): string
     {
         $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');

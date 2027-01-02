@@ -239,6 +239,100 @@ final class GameParticipantRepository
         return $statement->rowCount() > 0;
     }
 
+    /**
+     * Pobiera zapisanych graczy (ze składu), którzy mają włączony alarm meczowy
+     * i nie otrzymali jeszcze przypomnienia dla ustawki startującej w ciągu najbliższych $withinHours godz.
+     *
+     * @return list<array{
+     *     participantId: int,
+     *     gameId: int,
+     *     gameTitle: string,
+     *     startsAt: string,
+     *     pitchName: string,
+     *     pitchAddress: string,
+     *     userEmail: string,
+     *     userNickname: string,
+     *     costPerPerson: int,
+     *     isPaid: bool
+     * }>
+     */
+    public function findPendingMatchReminders(int $withinHours = 2): array
+    {
+        $safeHours = max(1, min(48, $withinHours));
+
+        $statement = $this->connection->prepare(
+            "SELECT
+                 gp.id AS participant_id,
+                 gp.is_paid,
+                 g.id AS game_id,
+                 g.title AS game_title,
+                 g.starts_at,
+                 g.total_cost,
+                 g.players_limit,
+                 p.name AS pitch_name,
+                 p.street_address AS pitch_address,
+                 p.city AS pitch_city,
+                 u.email AS user_email,
+                 u.nickname AS user_nickname
+             FROM game_participants gp
+             INNER JOIN games g ON g.id = gp.game_id
+             INNER JOIN pitches p ON p.id = g.pitch_id
+             INNER JOIN users u ON u.id = gp.user_id
+             LEFT JOIN user_settings us ON us.user_id = u.id
+             WHERE gp.status = 'squad'
+               AND gp.reminder_sent_at IS NULL
+               AND u.is_banned = FALSE
+               AND COALESCE(us.notify_match_alarm, TRUE) = TRUE
+               AND g.starts_at > CURRENT_TIMESTAMP
+               AND g.starts_at <= (CURRENT_TIMESTAMP + (:within_hours * INTERVAL '1 hour'))
+             ORDER BY g.starts_at ASC, gp.id ASC",
+        );
+        $statement->bindValue(':within_hours', $safeHours, PDO::PARAM_INT);
+        $statement->execute();
+
+        $results = [];
+        foreach ($statement->fetchAll() as $row) {
+            $totalCost = (int) ($row['total_cost'] ?? 0);
+            $playersLimit = (int) ($row['players_limit'] ?? 0);
+            $costPerPerson = ($totalCost > 0 && $playersLimit > 0)
+                ? (int) ceil($totalCost / $playersLimit)
+                : 0;
+            $street = trim((string) ($row['pitch_address'] ?? ''));
+            $city = trim((string) ($row['pitch_city'] ?? ''));
+            $fullAddress = $city !== '' && !str_contains(mb_strtolower($street), mb_strtolower($city))
+                ? $street . ', ' . $city
+                : $street;
+
+            $results[] = [
+                'participantId' => (int) $row['participant_id'],
+                'gameId' => (int) $row['game_id'],
+                'gameTitle' => (string) $row['game_title'],
+                'startsAt' => (string) $row['starts_at'],
+                'pitchName' => (string) $row['pitch_name'],
+                'pitchAddress' => $fullAddress,
+                'userEmail' => (string) $row['user_email'],
+                'userNickname' => (string) $row['user_nickname'],
+                'costPerPerson' => $costPerPerson,
+                'isPaid' => (bool) ($row['is_paid'] ?? false),
+            ];
+        }
+
+        return $results;
+    }
+
+    public function markReminderSent(int $participantId): bool
+    {
+        $statement = $this->connection->prepare(
+            'UPDATE game_participants
+             SET reminder_sent_at = CURRENT_TIMESTAMP
+             WHERE id = :id AND reminder_sent_at IS NULL',
+        );
+        $statement->bindValue(':id', $participantId, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
+    }
+
     private function promoteFirstBenchPlayer(int $gameId): void
     {
         $promoteStatement = $this->connection->prepare(
